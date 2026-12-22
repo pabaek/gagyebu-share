@@ -552,6 +552,10 @@ dialog h2 { margin: 0 0 16px; font-size: 20px; }
 @media (pointer: coarse) { input, select, .gb-in, .gb-editor input { font-size: 16px !important; } }
 @media (max-width: 560px) { main { padding: 16px 14px 56px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+textarea.gb-in { resize: vertical; font-weight: 400; font-size: 13px; line-height: 1.5; } .gb-btn[disabled] { opacity: .5; cursor: default; }
+.gb-lbpre { margin: 0; padding: 10px 14px; list-style: none; border-radius: 10px; background: var(--gb-soft); font-size: 13px; } #labels .gb-form { max-width: 720px; }
+@media (pointer: coarse) { textarea.gb-in { font-size: 16px; } }
+.gb-lbadd { display: grid; gap: 14px; padding: 14px 16px; border-radius: 12px; background: var(--gb-soft); } .gb-lbadd .gb-check { display: flex; gap: 8px; align-items: center; font-weight: 400; } .gb-lbadd .gb-check input { width: 16px; height: 16px; margin: 0; }
 </style>
 </head>
 <body>
@@ -803,7 +807,30 @@ dialog h2 { margin: 0 0 16px; font-size: 20px; }
         <div class="gb-acts"><button type="submit" class="gb-btn">백업 만들기</button><button type="button" class="gb-linkbtn" data-act="restore">백업 불러오기</button></div><p id="backup-msg" role="status" hidden></p></form>
       <form id="name-form" autocomplete="off"><div><h3>본인 이름</h3><p class="gb-note">내 계좌끼리 옮긴 돈을 찾는 데 써요. 애매한 이체는 따로 모아 보여 줘요. 여러 개면 쉼표로 나눠 주세요.</p></div>
         <input class="gb-in" type="text" id="own-name" maxlength="100" aria-label="본인 이름"><div class="gb-acts"><button type="submit" class="gb-btn gb-btn2">저장</button></div><p id="name-msg" role="status" hidden></p></form>
+      <div><h3>확인할 금액</h3><p class="gb-note">어디에 썼는지 모르는 결제와 송금 중 이 금액 이상만 '확인 필요'로 물어요. 더 적으면 '기타'로 둬요.</p>
+        <select class="dash-select" id="ask-min" aria-label="확인할 금액"><option value="0">모두</option><option value="10000">1만 원 이상</option><option value="30000">3만 원 이상</option><option value="50000">5만 원 이상</option><option value="100000">10만 원 이상</option></select><p id="ask-msg" role="status" hidden></p></div>
       <div><h3>지우기</h3><p class="gb-note">내역, 고친 분류, 현금 입력이 모두 사라져요.</p><div class="gb-acts"><button type="button" class="gb-btn gb-btn2" id="wipe">이 브라우저에서 모두 지우기</button></div><p id="wipe-msg" role="status" hidden></p></div>
+    </div>
+  </details>
+  <details class="gb-fold" id="labels">
+    <summary>AI로 상품명 붙이기</summary>
+    <p class="gb-note">쿠팡처럼 무엇을 샀는지 안 나오는 결제에, 내가 쓰는 AI(Claude, ChatGPT, Gemini 등)의 도움을 받아 상품명과 항목을 붙여요.</p>
+    <div class="gb-form">
+      <div class="gb-acts"><select class="dash-select" id="lb-kind" aria-label="상품명을 붙일 곳"></select><button type="button" class="gb-linkbtn" id="lb-del" hidden>목록에서 빼기</button></div>
+      <form class="gb-lbadd" id="lb-add" autocomplete="off" hidden>
+        <label>내역에 찍힌 이름<small>일부만 적어도 돼요. 칸을 누르면 알아보기 어려운 이름이 나와요.</small><input class="gb-in" id="lb-word" list="lb-names" maxlength="40" required minlength="2" placeholder="예: 오늘의집"></label><datalist id="lb-names"></datalist>
+        <label>산 내용을 확인할 곳<small>비워 두면 '○○ 주문내역'으로 적어요.</small><input class="gb-in" id="lb-where" maxlength="40" placeholder="예: 오늘의집 주문내역, 카드 영수증 메일"></label>
+        <label class="gb-check"><input type="checkbox" id="lb-abroad"> 외화로 사는 곳이에요</label>
+        <div class="gb-acts"><button type="submit" class="gb-btn">이곳 더하기</button><span class="gb-note" id="lb-found" role="status"></span></div>
+      </form>
+      <div class="gb-form" id="lb-steps">
+      <label>1. 이 글을 복사해 AI에게 보내기<small>주문내역 캡처나 복사한 글도 함께 보내 주세요. 여기에는 고른 곳의 이름과 결제 날짜, 금액만 들어 있고, 보내면 그 AI가 보게 돼요.</small><textarea class="gb-in" id="lb-prompt" rows="6" readonly></textarea></label>
+      <div class="gb-acts"><button type="button" class="gb-btn" id="lb-copy">복사하기</button></div>
+      <label>2. AI의 답을 붙여 넣기<small>'날짜|금액|상품명|항목' 형식이에요. 날짜와 금액이 맞는 결제에만 붙어요.</small><textarea class="gb-in" id="lb-answer" rows="6" placeholder="2026-01-15|23900|주방세제 외 1개|생활·쇼핑"></textarea></label>
+      <ul class="gb-lbpre" id="lb-pre" hidden></ul>
+      <p id="lb-msg" role="status" hidden></p>
+      <div class="gb-acts"><button type="button" class="gb-btn" id="lb-apply" disabled>상품명 붙이기</button><button type="button" class="gb-linkbtn" id="lb-undo" hidden>방금 붙인 것 되돌리기</button></div>
+      </div>
     </div>
   </details>
   <details class="gb-foot" id="rules">
@@ -815,8 +842,8 @@ dialog h2 { margin: 0 0 16px; font-size: 20px; }
       <li>본인 이름으로 보낸 돈은 같은 날 같은 금액(10만 원 이상)으로 나눠 보냈거나 100만 원 이상이면서 10만 원 단위면 내부 이체로 봐요. 나머지는 '확인 안 된 이체'로 따로 모으고 지출에 넣지 않아요.</li>
       <li>'내 계좌예요'를 고른 이름은 다음부터 내부 이체로 봐요. 만 원 단위가 아니면 다시 물어봐요.</li>
       <li>내부 이체 내역에는 그렇게 본 이유가 함께 적혀 있어요.</li>
-      <li>사람에게 보낸 돈은 5만 원 미만이면 기타, 5만 원 이상이면 확인 필요로 둬요.</li>
-      <li>결제대행사 이름만 찍힌 결제와 분류가 없는 거래는 확인 필요로 둬요. 1만 원 미만이면 기타로 둬요.</li>
+      <li>사람에게 보낸 돈, 결제대행사 이름만 찍힌 결제, 분류가 없는 거래는 5만 원 이상이면 확인 필요로, 더 적으면 기타로 둬요. 이 금액은 관리 탭의 '내 데이터'에서 바꿀 수 있어요.</li>
+      <li>쿠팡처럼 무엇을 샀는지 안 나오는 결제는 관리 탭의 'AI로 상품명 붙이기'로 이름을 붙일 수 있어요. 목록에 없는 곳은 직접 더하면 돼요.</li>
       <li>같은 결제가 카카오페이 간편결제와 카카오페이 머니로 두 번 찍히면 한 번만 세요.</li>
       <li>금액이 음수인 지출은 환불·취소예요.</li>
       <li>1년에 한 번 나가는 구독처럼 정기 지출로 안 잡힌 건은 ✎에서 '매달'이나 '1년마다'를 고르면 들어가요. 연간 구독은 '추이'의 정기 출금에 따로 모여요.</li>
@@ -1071,7 +1098,7 @@ window.GBCore = (() => {
   };
   const RE = {
     gateway: /이니시스|인터넷상거래|^KCP|NICE|나이스페이|다날|토스페이먼츠|섹타나인|키오스크|퀵계좌이체|결제대행/i,
-    shop: /쿠팡(?!이츠|.*와우)|G마켓|지마켓|11번가|옥션|SSG|aliexpress|알리익스프레스|네이버쇼핑/i,
+    shop: /쿠팡(?!이츠|.*와우)|G마켓|지마켓|11번가|옥션|SSG|aliexpress|알리익스프레스|네이버쇼핑|타오바오|taobao|티몰|tmall/i,
     sub: /구독|멤버십|넷플릭스|netflix|유튜브|youtube|spotify|스포티파이|멜론|지니뮤직|티빙|웨이브|왓챠|디즈니|disney|anthropic|claude|openai|chatgpt|icloud|google one/i,
     home: /통신요금|인터넷요금|도시가스|서울가스|한국전력|전기요금|수도요금|관리비|월세/,
     fine: /경찰|과태료|범칙금/, student: /장학재단|학자금/,
@@ -1097,7 +1124,7 @@ window.GBCore = (() => {
     return (s) => re.test(s);
   }
 
-  function classify(raw, { name = '', edits = [] } = {}) {
+  function classify(raw, { name = '', edits = [], askMin = 50000 } = {}) {
     const own = ownTest(name), em = new Map(edits.map((e) => [e.id, e]));
     const rows = raw.map((r, i) => {
       const n = r.name, a = r.amt, x = { id: `t${i}`, date: r.date, time: r.time, month: r.date.slice(0, 7), name: n, pay: r.pay, bs_cat: r.bs, kind: '', cat: '', cat0: '', sub: '', routine: '', flag: '', review: 0, amt: 0 };
@@ -1127,12 +1154,12 @@ window.GBCore = (() => {
       else if (RE.student.test(n)) set('주거·고정비', '학자금', '학자금');
       else if (none && RE.shop.test(n)) set('생활·쇼핑', '온라인쇼핑');
       else if (none && RE.gateway.test(n)) ask('결제대행사 이름');
-      else if (none && RE.sent.test(n)) { if (Math.abs(a) < 50000) set('기타', '소액 송금'); else ask('개인 송금'); }
-      else if (none && p && (transfer || (!/카드/.test(r.pay) && RE.surname.test(p[1])))) { if (Math.abs(a) < 50000) set('기타', '소액 송금'); else ask('개인 송금'); }
+      else if (none && RE.sent.test(n)) { if (Math.abs(a) < askMin) set('기타', '소액 송금'); else ask('개인 송금'); }
+      else if (none && p && (transfer || (!/카드/.test(r.pay) && RE.surname.test(p[1])))) { if (Math.abs(a) < askMin) set('기타', '소액 송금'); else ask('개인 송금'); }
       else if (!none && BS[r.bs]) { set(...BS[r.bs]); if (x.amt >= 100000) x.review = 1; }
       else ask(none ? '' : r.bs);
-      // 1만 원 미만의 모르는 결제는 하나하나 확인하지 않도록 기타로 둔다
-      if (x.cat === '확인 필요' && x.amt > 0 && x.amt < 10000 && (!r.cur || r.cur === 'KRW')) { set('기타', x.sub || '분류 없는 소액'); x.flag = ''; }
+      // 기준 금액보다 적은 모르는 결제는 하나하나 확인하지 않도록 기타로 둔다 (관리 탭에서 바꿈)
+      if (x.cat === '확인 필요' && x.amt > 0 && x.amt < askMin && (!r.cur || r.cur === 'KRW')) { set('기타', x.sub || '용도 미확인'); x.flag = ''; }
       if (x.amt < 0) { x.sub = x.sub || '환불·취소'; x.flag = ''; }
       return x;
     });
@@ -1161,6 +1188,61 @@ window.GBCore = (() => {
     for (const r of rows) if (r.kind === '지출' && r.amt > 0 && r.pay === '카카오페이 간편결제') left.set(key(r), (left.get(key(r)) || 0) + 1);
     for (const r of rows) { const n = left.get(key(r)); if (n && r.amt > 0 && r.pay === '카카오페이 머니' && r.bs_cat === '카드대금') { r.dup = 1; r.kind = '중복'; left.set(key(r), n - 1); } }
   }
+  /* ---------- AI로 상품명 붙이기: 날짜·금액 목록을 내보내고, AI가 돌려준 줄을 결제에 맞춘다 ---------- */
+  const SHOPS = {
+    coupang: { title: '쿠팡', where: '쿠팡 주문목록', test: (r) => /쿠팡|쿠페이/.test(r.name) && !/이츠|와우|멤버십/.test(r.name) },
+    naver: { title: '네이버페이', where: '네이버페이 결제내역', test: (r) => /네이버\s*(페이|쇼핑)|npay/i.test(`${r.name} ${r.pay}`) },
+    gmarket: { title: 'G마켓·옥션·11번가', where: 'G마켓, 옥션, 11번가 주문내역', test: (r) => /G마켓|지마켓|gmarket|옥션|auction|11번가|십일번가/i.test(r.name) },
+    ali: { title: '알리익스프레스', where: '알리익스프레스 주문목록', abroad: true, test: (r) => /ali\s*express|알리\s*익스프레스/i.test(r.name) },
+    taobao: { title: '타오바오', where: '타오바오 주문목록', abroad: true, test: (r) => /taobao|타오바오|tmall|티몰|alipay|알리페이/i.test(r.name) && !/ali\s*express/i.test(r.name) },
+  };
+  // 쓰는 사람이 더한 곳: 내역에 찍힌 이름의 일부로 찾는다
+  const flat = (v) => String(v).toLowerCase().replace(/\s+/g, '');
+  const siteOf = ({ word, where, abroad }) => ({ title: word, where: where || `${word} 주문내역`, abroad: !!abroad, test: (r) => flat(`${r.name} ${r.pay}`).includes(flat(word)) });
+  const labelTargets = (rows, site) => rows.filter((r) => r.kind === '지출' && r.amt > 0 && r.edited !== 'one' && site.test(r)).slice(0, 300);
+  // 무엇을 샀는지 알기 어려운 이름을 금액이 큰 순서로. 사람에게 보낸 돈은 뺀다
+  function hardNames(rows, sites = []) {
+    const known = [...Object.values(SHOPS), ...sites.map(siteOf)], m = new Map();
+    for (const r of rows) {
+      if (r.kind !== '지출' || r.amt <= 0 || r.edited || /송금/.test(r.sub) || known.some((k) => k.test(r))) continue;
+      if (!(r.cat === '확인 필요' || r.sub === '용도 미확인' || r.sub === '결제대행사 이름' || RE.gateway.test(r.name) || RE.shop.test(r.name))) continue;
+      const n = baseName(r.name), o = m.get(n) || { name: n, n: 0, amt: 0 }; o.n++; o.amt += r.amt; m.set(n, o);
+    }
+    return [...m.values()].sort((a, b) => b.amt - a.amt).slice(0, 30);
+  }
+  function labelPrompt(list, { title, where, abroad }) {
+    const how = abroad
+      ? "- 아래 금액은 카드에 찍힌 원화라 주문목록의 외화 금액과 달라. 주문한 날의 환율로 바꿔서 차이가 5% 안이고 날짜 차이가 5일 안이면 같은 결제로 봐. 비슷한 주문이 여러 개라 헷갈리면 빼."
+      : "- 금액이 같고 날짜 차이가 3일 안이면 같은 결제로 봐. 쿠폰이나 포인트를 써서 실제 결제 금액이 상품 가격보다 적을 수 있고, 할부면 나눠 낸 금액일 수 있어.";
+    return `아래는 내 가계부에 있는 ${title} 결제 목록이야. ${where}을 보고 결제마다 무엇을 샀는지 적어 줘.
+
+- ${where}은 내가 캡처나 복사한 글로 줄게. 네가 브라우저를 쓸 수 있으면 내가 로그인해 둔 페이지에서 읽어도 돼. 읽기만 하고 주문, 취소, 결제, 정보 입력은 하지 마.
+${how}
+- 여러 상품을 한 번에 샀으면 합계 금액으로 맞추고 '대표 상품 외 2개'처럼 적어.
+- 확실하지 않은 줄은 빼. 지어내지 마.
+- 상품명은 한국어로 30자 안으로 짧게.
+- 항목은 이 중에서 하나만: ${SPEND.filter((c) => c !== '확인 필요').join(', ')}
+- 날짜와 금액은 아래 목록에 있는 그대로 적어.
+- 설명 없이 한 줄에 하나씩, 이 형식으로만 답해: 날짜|금액|상품명|항목
+- 예: 2026-01-15|23900|주방세제 외 1개|생활·쇼핑
+
+결제 목록 (날짜|금액)
+${list.map((r) => `${r.date}|${r.amt}`).join('\n')}`;
+  }
+  function readLabels(text, list) {
+    const left = new Map(), hits = [], miss = []; list.forEach((r) => { const k = `${r.date}|${r.amt}`; if (!left.has(k)) left.set(k, []); left.get(k).push(r); });
+    for (const line of String(text || '').split(/\r?\n/)) {
+      const c = line.trim().replace(/^[-*•]\s+/, '').replace(/^\||\|$/g, '').split(/\s*[|\t]\s*/).map((s) => s.trim()), date = toDate(c[0]), amt = Number(String(c[1] ?? '').replace(/[,\s원₩]/g, ''));
+      if (c.length < 3 || !date || !(amt > 0)) continue; // 설명이나 표 머리글
+      const sub = c[2].slice(0, 40), r = sub && (left.get(`${date}|${amt}`) || []).shift();
+      if (r) hits.push({ row: r, sub, cat: SPEND.includes(c[3]) && c[3] !== '확인 필요' ? c[3] : r.cat }); else miss.push(line.trim());
+    }
+    // 날짜·금액·이름이 모두 같은 결제는 고친 내용을 함께 쓰므로 상품명을 나란히 적는다
+    const same = new Map(); hits.forEach((h) => { const v = same.get(h.row.ekey) || []; if (!v.includes(h.sub)) v.push(h.sub); same.set(h.row.ekey, v); });
+    hits.forEach((h) => { h.sub = same.get(h.row.ekey).join(' / ').slice(0, 40); h.cat = hits.find((x) => x.row.ekey === h.row.ekey).cat; });
+    return { hits, miss };
+  }
+
   // 한 통장에서 나간 돈이 5분 안에 다른 내 통장으로 같은 금액 들어왔으면 내부 이체 (이름 대신 계좌번호만 찍혀도 잡힌다)
   function pairOwn(rows) {
     const min = (r) => +r.time.slice(0, 2) * 60 + +r.time.slice(3, 5), ins = new Map();
@@ -1298,13 +1380,13 @@ window.GBCore = (() => {
     return out;
   }
 
-  return { baseName, shared, gapBefore, guessName, readFile, mergeRaw, mergeLoss, unlinkedCards, classify, sample, SPEND, crc32 };
+  return { SHOPS, siteOf, hardNames, labelTargets, labelPrompt, readLabels, baseName, shared, gapBefore, guessName, readFile, mergeRaw, mergeLoss, unlinkedCards, classify, sample, SPEND, crc32 };
 })();
 </script>
 <script>
 // 저장(이 브라우저의 IndexedDB)과 화면 갱신. 서버로 보내는 코드는 없습니다.
 window.GBStore = (() => {
-  const blank = () => ({ raw: [], edits: [], cash: [], okCards: [], name: '', lastBackup: '', updated: '' });
+  const blank = () => ({ raw: [], edits: [], cash: [], okCards: [], name: '', askMin: 50000, sites: [], lastBackup: '', updated: '' });
   let state = blank(), sampleMode = false, volatile = false;
   const open = () => new Promise((ok, no) => { const q = indexedDB.open('gagyebu-share', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
   let dbp = null; const db = () => (dbp ||= open());
@@ -1327,6 +1409,8 @@ window.GBStore = (() => {
     o.edits = arr(s.edits).filter((e) => e.id && e.cat).map((e) => ({ id: str(e.id, 40), cat: str(e.cat, 30), sub: str(e.sub, 40), name: str(e.name), ...([0, 1, 2].includes(e.routine) ? { routine: e.routine } : {}), ...(e.own ? { own: 1 } : {}) }));
     o.cash = arr(s.cash).map((c) => ({ id: str(c.id, 40), date: str(c.date, 10), kind: c.kind === '지출' ? '지출' : '수입', cat: str(c.cat, 20), name: str(c.name, 40), amt: Math.round(Number(c.amt)) })).filter((c) => c.id && okDate(c.date) && c.amt > 0);
     o.okCards = (Array.isArray(s.okCards) ? s.okCards : []).filter((x) => typeof x === 'string').map((x) => str(x));
+    o.askMin = [0, 10000, 30000, 50000, 100000].includes(s.askMin) ? s.askMin : 50000;
+    o.sites = arr(s.sites).map((v) => ({ word: str(v.word, 40).trim(), where: str(v.where, 40).trim(), abroad: v.abroad ? 1 : 0 })).filter((v) => v.word.length >= 2).slice(0, 30);
     o.name = str(s.name, 100); o.lastBackup = str(s.lastBackup, 30); o.updated = str(s.updated, 30);
     return o;
   }
@@ -2710,8 +2794,8 @@ window.dash = (() => {
     e.preventDefault(); const msg = $('#backup-msg');
     if (S.isSample()) return say(msg, '견본은 백업하지 않아요. 내 내역을 넣은 뒤에 쓸 수 있어요.', true);
     try {
-      const { raw, edits, cash, okCards, name, updated } = S.get(), pw = $('#backup-pw').value; $('#backup-pw').value = '';
-      let body = { app: 'gagyebu-share', v: 1, savedAt: new Date().toISOString(), raw, edits, cash, okCards, name, updated };
+      const { raw, edits, cash, okCards, name, askMin, sites, updated } = S.get(), pw = $('#backup-pw').value; $('#backup-pw').value = '';
+      let body = { app: 'gagyebu-share', v: 1, savedAt: new Date().toISOString(), raw, edits, cash, okCards, name, askMin, sites, updated };
       if (pw) { const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)); body = { app: 'gagyebu-share', v: 1, locked: true, salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(pw, salt), new TextEncoder().encode(JSON.stringify(body))))) }; }
       const file = new File([JSON.stringify(body)], `가계부 백업 ${gb.today()}.json`, { type: 'application/json' });
       if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
@@ -2740,6 +2824,51 @@ window.dash = (() => {
 
   // 이름
   $('#name-form').addEventListener('submit', async (e) => { e.preventDefault(); try { await S.update((s) => ({ ...s, name: $('#own-name').value.trim() })); say($('#name-msg'), '바꿨어요. 이 이름으로 보낸 이체를 합계에서 뺐어요.'); } catch { say($('#name-msg'), '저장하지 못했어요.', true); } });
+
+  // 확인할 금액
+  $('#ask-min').addEventListener('change', async (e) => { try { await S.update((s) => ({ ...s, askMin: Number(e.target.value) })); say($('#ask-msg'), `바꿨어요. 확인할 내역은 전체 ${dash.data('reviewall').data.length}건이에요.`); } catch { say($('#ask-msg'), '저장하지 못했어요.', true); } });
+  dash.onData(() => { $('#ask-min').value = String(S.get().askMin); });
+
+  // AI로 상품명 붙이기
+  const lb = { kind: $('#lb-kind'), prompt: $('#lb-prompt'), answer: $('#lb-answer'), pre: $('#lb-pre'), msg: $('#lb-msg'), apply: $('#lb-apply'), undo: $('#lb-undo') };
+  let lbHits = [], lbBefore = null;
+  const txs = () => dash.data('tx').data || [];
+  const lbSites = () => [...Object.entries(GBCore.SHOPS).map(([k, v]) => ({ key: k, site: v })), ...S.get().sites.map((v) => ({ key: `my:${v.word}`, site: GBCore.siteOf(v), mine: true }))].map((o) => ({ ...o, n: GBCore.labelTargets(txs(), o.site).length }));
+  const lbSite = () => lbSites().find((o) => o.key === lb.kind.value);
+  const lbList = () => { const o = lbSite(); return o ? GBCore.labelTargets(txs(), o.site) : []; };
+  const lbRead = () => {
+    const { hits, miss } = GBCore.readLabels(lb.answer.value, lbList()); lbHits = hits; lb.apply.disabled = !hits.length;
+    lb.apply.textContent = hits.length ? `${hits.length}건에 상품명 붙이기` : '상품명 붙이기';
+    lb.pre.hidden = !hits.length; lb.pre.replaceChildren(...hits.slice(0, 5).map((h) => { const li = document.createElement('li'); li.textContent = `${ymd(h.row.date)} · ${gb.won(h.row.amt)}원 → ${h.sub} (${h.cat})`; return li; }), ...(hits.length > 5 ? [Object.assign(document.createElement('li'), { textContent: `외 ${hits.length - 5}건` })] : []));
+    say(lb.msg, !lb.answer.value.trim() ? '' : !hits.length ? '날짜와 금액이 맞는 결제를 찾지 못했어요. AI에게 형식을 지켜 다시 답해 달라고 해 주세요.' : miss.length ? `${miss.length}줄은 맞는 결제가 없어 건너뛰어요.` : '', !hits.length);
+  };
+  let lbPick = '', lbAdding = false; // lbAdding: '다른 곳 더하기'를 직접 골랐을 때만 참
+  const lbShow = () => {
+    // 내 내역에 있는 곳만 고를 수 있게 하고, 없는 곳은 직접 더한다
+    const list = lbSites().filter((o) => o.n || o.mine || o.key === lbPick); if (!lbAdding && !list.some((o) => o.key === lbPick)) lbPick = list.length ? list[0].key : '+';
+    lb.kind.replaceChildren(...list.map((o) => new Option(`${o.site.title} (${o.n}건)`, o.key)), new Option('다른 곳 더하기…', '+')); lb.kind.value = lbPick;
+    const add = lbPick === '+', o = lbSite(), v = add ? [] : lbList();
+    $('#lb-add').hidden = !add; $('#lb-steps').hidden = add; $('#lb-del').hidden = !(o && o.mine);
+    $('#lb-names').replaceChildren(...GBCore.hardNames(txs(), S.get().sites).map((h) => { const p = new Option(`${h.n}건 · ${gb.won(h.amt)}원`, h.name); return p; }));
+    lb.prompt.value = v.length ? GBCore.labelPrompt(v, o.site) : add ? '' : '이름을 붙일 결제가 없어요.'; $('#lb-copy').disabled = !v.length;
+  };
+  const lbFind = () => { const word = $('#lb-word').value.trim(), v = word.length >= 2 ? GBCore.labelTargets(txs(), GBCore.siteOf({ word })) : []; $('#lb-found').textContent = word.length < 2 ? '' : v.length ? `${v.length}건을 찾았어요.` : '이 이름으로 찍힌 결제가 없어요.'; return v.length; };
+  $('#lb-word').addEventListener('input', lbFind);
+  $('#lb-add').addEventListener('submit', async (e) => {
+    e.preventDefault(); if (!lbFind()) return; const word = $('#lb-word').value.trim(), site = { word, where: $('#lb-where').value.trim(), abroad: $('#lb-abroad').checked ? 1 : 0 };
+    lbPick = `my:${word}`; lbAdding = false; try { await S.update((s) => ({ ...s, sites: [...s.sites.filter((v) => v.word !== word), site] })); e.target.reset(); $('#lb-found').textContent = ''; } catch { lbPick = '+'; lbAdding = true; $('#lb-found').textContent = '저장하지 못했어요.'; }
+  });
+  $('#lb-del').addEventListener('click', async () => { const o = lbSite(); if (!o || !o.mine) return; try { await S.update((s) => ({ ...s, sites: s.sites.filter((v) => `my:${v.word}` !== o.key) })); } catch { say(lb.msg, '저장하지 못했어요.', true); } });
+  dash.onData(lbShow); lb.kind.addEventListener('change', () => { lbPick = lb.kind.value; lbAdding = lbPick === '+'; lbShow(); lbRead(); }); lb.answer.addEventListener('input', lbRead);
+  $('#lb-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(lb.prompt.value); say(lb.msg, '복사했어요. AI에게 붙여 넣어 주세요.'); } catch { lb.prompt.focus(); lb.prompt.select(); say(lb.msg, '자동으로 복사하지 못했어요. 글을 선택해 두었으니 직접 복사해 주세요.', true); } });
+  lb.apply.addEventListener('click', async () => {
+    const hits = lbHits; if (!hits.length) return; const ids = new Set(hits.map((h) => h.row.ekey)); let before;
+    try {
+      await S.update((s) => { before = s.edits.filter((e) => ids.has(e.id)); return { ...s, edits: [...s.edits.filter((e) => !ids.has(e.id)), ...new Map(hits.map((h) => [h.row.ekey, { id: h.row.ekey, cat: h.cat, sub: h.sub, name: h.row.name }])).values()] }; });
+      lbBefore = { ids, before }; lb.answer.value = ''; lbRead(); lb.undo.hidden = false; say(lb.msg, `${hits.length}건에 상품명을 붙였어요.`);
+    } catch { say(lb.msg, '저장하지 못했어요. 다시 시도해 주세요.', true); }
+  });
+  lb.undo.addEventListener('click', async () => { const u = lbBefore; if (!u) return; try { await S.update((s) => ({ ...s, edits: [...s.edits.filter((e) => !u.ids.has(e.id)), ...u.before] })); lbBefore = null; lb.undo.hidden = true; say(lb.msg, '되돌렸어요.'); } catch { say(lb.msg, '되돌리지 못했어요.', true); } });
 
   // 모두 지우기 (두 번 눌러야 지움)
   const wipe = $('#wipe'); let armed;
