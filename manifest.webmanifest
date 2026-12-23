@@ -1,10 +1,10 @@
 {
- "id": "./",
+ "id": "/gagyebu-share/",
  "name": "가계부",
  "short_name": "가계부",
  "lang": "ko",
- "start_url": "./",
- "scope": "./",
+ "start_url": "/gagyebu-share/",
+ "scope": "/gagyebu-share/",
  "display": "standalone",
  "background_color": "#f9f9f9",
  "theme_color": "#f9f9f9",
