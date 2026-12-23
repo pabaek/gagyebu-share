@@ -7,22 +7,23 @@
   const importDlg = $('#dlg-import'), restoreDlg = $('#dlg-restore');
 
   // 저장 방식에 따라 보일 것
-  const SYNC = S.isSync(), all = (s, f) => document.querySelectorAll(s).forEach(f), why = (e, t) => (e && e.code && !/^(permission|unavailable|failed|aborted|auth)/.test(e.code) ? e.message : t);
-  all('[data-local]', (el) => { el.hidden = SYNC || S.isDrive(); }); all('[data-drive]', (el) => { el.hidden = !S.isDrive(); }); all('[data-sync]', (el) => { el.hidden = !SYNC; });
+  const SYNC = S.isSync(), DRIVE = S.isDrive(), GATED = SYNC || DRIVE, all = (s, f) => document.querySelectorAll(s).forEach(f), why = (e, t) => (e && e.code && !/^(permission|unavailable|failed|aborted|auth)/.test(e.code) ? e.message : t);
+  all('[data-local]', (el) => { el.hidden = SYNC || S.isDrive(); }); all('[data-drive]', (el) => { el.hidden = !S.isDrive(); }); all('[data-sync]', (el) => { el.hidden = !SYNC; }); all('[data-pin]', (el) => { el.hidden = !GATED; });
+  if (DRIVE) ['#new-keep', '#lock-keep'].forEach((s) => { $(s).checked = $(s).defaultChecked = false; }); // 폰을 주운 사람이 열지 못하게, 묻지 않기는 직접 고를 때만
   /* ---------- 잠금 화면 ---------- */
   let opened = false, carry = null;
   const show = (p, x) => {
     const open = p === 'open'; opened = open; $('#gate').hidden = open; if (!open) { $('.gb').hidden = true; $('#welcome').hidden = true; [importDlg, restoreDlg].forEach((d) => d.open && d.close()); }
     all('#sample-bar', (el) => { el.hidden = true; }); all('[data-gate]', (el) => { el.hidden = el.dataset.gate !== p; });
-    if (p === 'new') S.localGet().then((s) => { const n = s.raw.length, box = $('#new-carry'); carry = n || s.cash.length ? s : null; box.hidden = !carry; box.querySelector('span').textContent = `이 기기에 있던 내역 ${n.toLocaleString('ko-KR')}건과 고친 내용을 함께 옮기기`; }).catch(() => {});
-    if (p === 'error') $('#gate-error').textContent = x; if (p === 'out') say($('#out-msg'), x || '', true);
-    const u = S.user(); $('#gate-who').hidden = !u || p === 'busy' || p === 'error'; if (u) { $('#gate-who span').textContent = u.email; all('.gate-mail', (i) => { i.value = u.email; }); all('.gate-mailtext', (i) => { i.textContent = u.email; }); }
+    if (p === 'new' && SYNC) S.localGet().then((s) => { const n = s.raw.length, box = $('#new-carry'); carry = n || s.cash.length ? s : null; box.hidden = !carry; box.querySelector('span').textContent = `이 기기에 있던 내역 ${n.toLocaleString('ko-KR')}건과 고친 내용을 함께 옮기기`; }).catch(() => {});
+    if (p === 'error') $('#gate-error').textContent = x; if (p === 'locked' && x) say($('#lock-msg'), x); if (p === 'out') say($('#out-msg'), x || '', true);
+    const u = S.user(); $('#gate-who').hidden = !u || !u.email || p === 'busy' || p === 'error' || (DRIVE && !S.isFresh()); if (u) { $('#gate-who span').textContent = u.email; all('.gate-mail', (i) => { i.value = u.email; }); all('.gate-mailtext', (i) => { i.textContent = u.email; }); }
     if (p === 'locked') { const n = S.pin(), i = $('#lock-pw'); i.inputMode = n ? 'numeric' : 'text'; i.maxLength = n || 200; i.placeholder = n ? `숫자 ${n}자리` : ''; setTimeout(() => i.focus(), 0); } $('#pw-now').inputMode = S.pin() ? 'numeric' : 'text'; if (p === 'new') setTimeout(() => $('#new-pw').focus(), 0);
     if (open) received();
   };
   const busy = async (form, msg, f) => { const b = form.querySelector('[type=submit]'); b.disabled = true; say(msg, '잠시만요…'); try { await f(); say(msg, ''); form.reset(); } catch (e) { console.error(e); say(msg, why(e, '저장하지 못했어요. 인터넷을 확인하고 다시 해 주세요.'), true); } finally { b.disabled = false; } };
   addEventListener('gb-nosave', () => toast('이 브라우저가 로그인을 저장하지 못했어요. 시크릿 모드라면 일반 창에서 열어 주세요.'));
-  $('#gate-login').addEventListener('click', () => S.login()); $('#gate-retry').addEventListener('click', () => location.reload());
+  $('#gate-login').addEventListener('click', () => S.login()); $('#gate-retry').addEventListener('click', () => { if (DRIVE && /다시 연결/.test($('#gate-error').textContent)) join(); else location.reload(); });
   $('#new-form').addEventListener('submit', (e) => { e.preventDefault(); const pw = $('#new-pw').value; if (pw !== $('#new-pw2').value) return say($('#new-msg'), '두 비밀번호가 달라요.', true); busy(e.target, $('#new-msg'), async () => { await S.create(pw, $('#new-keep').checked, carry && $('#new-carry input').checked ? carry : {}); try { navigator.storage?.persist?.(); } catch {} }); });
   // 다섯 번 틀리면 1분 쉬게 해서, 기기를 주운 사람이 숫자를 하나씩 눌러 보기 어렵게 한다
   const miss = (v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('gb-miss') || '{"n":0,"t":0}'); localStorage.setItem('gb-miss', JSON.stringify(v)); } catch {} return { n: 0, t: 0 }; };
@@ -66,7 +67,7 @@
   }
   $('#share-state').textContent = matchMedia('(display-mode: standalone)').matches && /Android/.test(navigator.userAgent) ? '지금 설치한 앱으로 열려 있어서 쓸 수 있어요.' : '';
   gb.onState = (has) => {
-    if (SYNC && !opened) return;
+    if (GATED && !opened) return;
     $('#welcome').hidden = has; $('.gb').hidden = !has; $('#sample-bar').hidden = !S.isSample();
     const f = $('#import-form'), home = has ? $('#dlg-import-slot') : $('#welcome-slot');
     if (f.parentNode !== home) home.appendChild(f);
@@ -290,12 +291,13 @@
     $('#drive-now').textContent = redo ? '다시 연결하기' : '지금 맞추기'; $('#drive-now').disabled = st.p === 'busy';
     if (st.p === 'ok') { if (hello) toast(st.got > 0 ? `드라이브에 있던 내역 ${st.got.toLocaleString('ko-KR')}건을 가져왔어요.` : S.get().raw.length ? '이제 내 구글 드라이브에 자동으로 저장돼요.' : '드라이브를 연결했어요. 이제 내역을 넣으면 드라이브에도 저장돼요.'); hello = false; }
   });
+  if (DRIVE) dash.onData(() => { $('#drive-pin').textContent = S.isKept() ? '이 기기에서는 비밀번호를 묻지 않아요. 폰을 잃어버릴 때가 걱정되면 오른쪽 위 자물쇠로 잠가 주세요.' : '5분 넘게 닫아 두면 비밀번호를 다시 물어요.'; });
   $('#drive-now').addEventListener('click', () => (['need', 'who'].includes(D.status().p) ? join() : D.sync()));
   let offT = 0; $('#drive-off').addEventListener('click', (e) => {
-    if (offT) return D.off(); say($('#drive-msg'), '이 기기에만 저장하는 방식으로 바뀌어요. 이 기기의 내역과 드라이브에 있는 파일은 그대로 남아요.'); e.target.textContent = '한 번 더 누르면 꺼요';
+    if (offT) return D.off().catch(() => say($('#drive-msg'), '끄지 못했어요. 다시 해 주세요.', true)); say($('#drive-msg'), '이 기기에만 저장하는 방식으로 바뀌고, 비밀번호 잠금도 풀려요. 이 기기의 내역과 드라이브에 있는 파일은 그대로 남아요.'); e.target.textContent = '한 번 더 누르면 꺼요';
     offT = setTimeout(() => { offT = 0; e.target.textContent = '드라이브 연결 끄기'; $('#drive-msg').hidden = true; }, 8000);
   });
   if (GBMode.back && !GBMode.back.ok && !GBMode.back.quiet) setTimeout(() => toast(GBMode.back.denied ? '드라이브 연결을 취소했어요. 내역은 이 기기에 그대로 있어요.' : '드라이브를 연결하지 못했어요. 다시 해 주세요.'), 300);
 
-  if (SYNC) S.start(show); else S.load().then(() => { $('#volatile').hidden = !S.isVolatile(); dash.refresh(); received(); return D.start(); }).catch((e) => console.error(e));
+  if (SYNC) S.start(show); else if (DRIVE) S.startDrive(show); else S.load().then(() => { $('#volatile').hidden = !S.isVolatile(); dash.refresh(); received(); }).catch((e) => console.error(e));
 })();

@@ -11,8 +11,8 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-title" content="가계부">
-<link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest?v=22">
-<script src="config.js?v=22"></script><script src="boot.js?v=22"></script><script src="theme.js?v=22"></script><link rel="stylesheet" href="app.css?v=22">
+<link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest?v=23">
+<script src="config.js?v=23"></script><script src="boot.js?v=23"></script><script src="theme.js?v=23"></script><link rel="stylesheet" href="app.css?v=23">
 </head>
 <body>
 <main>
@@ -55,7 +55,7 @@
     <p>뱅크샐러드에서 받은 내역 파일을 넣으면 1년치 지출을 달력과 항목별로 정리해 줘요.</p>
     <p data-local><b>파일은 어디로도 보내지 않아요.</b> 읽기와 분류가 모두 이 브라우저 안에서 끝나고, 결과도 이 브라우저에만 저장돼요. 이 페이지를 만든 사람도 내용을 볼 수 없어요.</p>
   <p data-sync hidden>동기화하는 가계부가 비어 있어요. 넣은 내역은 비밀번호로 잠가 저장하고, 로그인한 다른 기기에서도 보여요.</p>
-  <p data-drive hidden>넣은 내역은 이 기기와 <b>내 구글 드라이브</b>에 저장돼요. 같은 계정으로 연결한 다른 기기에서도 보이고, 이 페이지를 만든 사람은 내용을 볼 수 없어요.</p>
+  <p data-drive hidden>넣은 내역은 비밀번호로 잠가 이 기기와 <b>내 구글 드라이브</b>에 저장해요. 같은 계정으로 연결한 다른 기기에서도 보이고, 이 페이지를 만든 사람은 내용을 볼 수 없어요.</p>
   </div>
   <div class="w-b">
     <h2>내역 파일 받는 법</h2>
@@ -95,7 +95,7 @@
   <h1 class="gb-title">가계부</h1>
   <p class="gb-lede"><span data-draw="s-month" class="dash-skeleton">—</span> 지출은 <b data-draw="s-spend" class="dash-skeleton">—</b>원이에요. <span class="gb-cmpwrap">지난달보다 <b data-draw="s-change" class="dash-skeleton">—</b>원 <span data-draw="s-dir">—</span>.</span> 가장 많이 쓴 항목은 <b data-draw="s-top" class="dash-skeleton">—</b>예요.</p>
   <p class="gb-note" data-draw="s-partial"></p>
-  </div><div class="gb-headbtns"><button type="button" class="gb-btn" data-act="import">내역 넣기</button><button type="button" class="gb-btn gb-btn2 gb-lockbtn" data-act="lock" data-sync hidden aria-label="지금 잠그기" title="지금 잠그기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></button></div></header>
+  </div><div class="gb-headbtns"><button type="button" class="gb-btn" data-act="import">내역 넣기</button><button type="button" class="gb-btn gb-btn2 gb-lockbtn" data-act="lock" data-pin hidden aria-label="지금 잠그기" title="지금 잠그기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></button></div></header>
 
  <div class="gb-monthnav" id="monthnav">
   <button type="button" class="gb-mstep" data-step="-1" aria-label="이전 달">‹</button>
@@ -352,7 +352,7 @@
   <details class="gb-fold" id="mydata" open>
     <summary>내 데이터</summary>
     <p class="gb-note" data-local>모든 내용은 이 브라우저에만 있어요. 폰과 PC는 자동으로 맞춰지지 않으니 백업 파일로 옮기거나, 아래에서 구글 드라이브를 연결해 주세요.</p>
-    <p class="gb-note" data-drive hidden>이 기기와 내 구글 드라이브에 저장해서, 같은 계정으로 연결한 PC와 폰에서 같은 내용이 보여요.</p>
+    <p class="gb-note" data-drive hidden>비밀번호로 잠가 이 기기와 내 구글 드라이브에 저장해서, 같은 계정으로 연결한 PC와 폰에서 같은 내용이 보여요.</p>
     <p class="gb-note" data-sync hidden>비밀번호로 잠근 뒤 저장해서, 로그인한 PC와 폰에서 같은 내용이 보여요.</p>
     <div class="gb-datagrid">
       <div><h3>내역</h3><p class="gb-note" id="data-state"></p><div class="gb-acts"><button type="button" class="gb-btn" data-act="import">내역 파일 넣기</button></div></div>
@@ -367,9 +367,9 @@
       <div><h3>지우기</h3><p class="gb-note">내역, 고친 분류, 현금 입력이 모두 사라져요. <span data-sync hidden>로그인한 다른 기기에서도 사라져요.</span><span data-drive hidden>드라이브와 연결한 다른 기기에서도 사라져요.</span></p><div class="gb-acts"><button type="button" class="gb-btn gb-btn2" id="wipe">모두 지우기</button></div><p id="wipe-msg" role="status" hidden></p></div>
       <div id="mode-box"><h3>저장 방식</h3>
         <div data-local><p class="gb-note"><b>이 기기에만</b> 저장하고 있어요. 내 구글 드라이브를 연결하면 폰을 바꾸거나 브라우저 데이터를 지워도 내역을 되찾을 수 있고, 폰과 PC에서 같은 내역을 봐요. 이 앱이 만든 파일만 볼 수 있는 권한을 받아요.</p><p class="gb-note" id="keep-state" role="status" hidden></p><div class="gb-acts"><button type="button" class="gb-btn" data-act="to-drive">구글 드라이브에 자동 저장</button><button type="button" class="gb-linkbtn" data-act="to-sync">등록된 계정으로 동기화</button></div></div>
-        <div data-drive hidden><p class="gb-note"><b>내 구글 드라이브</b>의 '가계부' 폴더에 자동으로 저장하고 있어요. <span id="drive-who"></span></p><p class="gb-note" id="drive-state" role="status"></p><div class="gb-acts"><button type="button" class="gb-btn gb-btn2" id="drive-now">지금 맞추기</button><button type="button" class="gb-linkbtn" id="drive-off">드라이브 연결 끄기</button></div><p id="drive-msg" role="status" hidden></p></div>
+        <div data-drive hidden><p class="gb-note"><b>내 구글 드라이브</b>의 '가계부' 폴더에 비밀번호로 잠가 자동으로 저장하고 있어요. <span id="drive-who"></span></p><p class="gb-note" id="drive-pin"></p><p class="gb-note" id="drive-state" role="status"></p><div class="gb-acts"><button type="button" class="gb-btn gb-btn2" id="drive-now">지금 맞추기</button><button type="button" class="gb-linkbtn" id="drive-off">드라이브 연결 끄기</button></div><p id="drive-msg" role="status" hidden></p></div>
         <div data-sync hidden><p class="gb-note"><b>동기화</b>하고 있어요. <span id="dev-state"></span></p><div class="gb-acts"><button type="button" class="gb-btn gb-btn2" data-act="lock">지금 잠그기</button><button type="button" class="gb-linkbtn" data-act="logout">로그아웃</button><button type="button" class="gb-linkbtn" id="to-local">이 기기에만 저장으로 바꾸기</button></div><p id="mode-msg" role="status" hidden></p></div></div>
-      <form id="pw-form" data-sync hidden autocomplete="off"><div><h3>비밀번호 바꾸기</h3><p class="gb-note">바꾸면 이미 열어 둔 기기는 그대로 쓰고, 다음에 물을 때부터 새 비밀번호를 넣어요.</p></div>
+      <form id="pw-form" data-pin hidden autocomplete="off"><div><h3>비밀번호 바꾸기</h3><p class="gb-note">바꾸면 이미 열어 둔 기기는 그대로 쓰고, 다음에 물을 때부터 새 비밀번호를 넣어요.</p></div>
         <input class="gb-in" type="password" id="pw-now" autocomplete="current-password" placeholder="지금 비밀번호" aria-label="지금 비밀번호" required><input class="gb-in" type="password" id="pw-next" autocomplete="new-password" inputmode="numeric" maxlength="6" placeholder="새 비밀번호 (숫자 4자리나 6자리)" aria-label="새 비밀번호" required><input class="gb-in" type="password" id="pw-again" autocomplete="new-password" inputmode="numeric" maxlength="6" placeholder="새 비밀번호 한 번 더" aria-label="새 비밀번호 한 번 더" required>
         <div class="gb-acts"><button type="submit" class="gb-btn gb-btn2">바꾸기</button></div><p id="pw-msg" role="status" hidden></p></form>
       <div><h3>화면 색</h3><p class="gb-note">이 기기에만 적용돼요. 삼성 인터넷에서 색이 이상하면 '어둡게'를 골라 주세요.</p><div class="gb-acts" id="theme-pick" role="group" aria-label="화면 색"><button type="button" class="gb-btn gb-btn2" data-theme-set="">자동</button><button type="button" class="gb-btn gb-btn2" data-theme-set="light">밝게</button><button type="button" class="gb-btn gb-btn2" data-theme-set="dark">어둡게</button></div></div>
@@ -459,7 +459,7 @@
  </section>
  </div>
  </div>
-  <p class="gb-ver">가계부 v2.1.0</p>
+  <p class="gb-ver">가계부 v2.2.0</p>
 </div>
 <dialog id="dlg-import" aria-labelledby="dlg-import-h"><h2 id="dlg-import-h">내역 넣기</h2><div id="dlg-import-slot"></div></dialog>
 <dialog id="dlg-restore" aria-labelledby="dlg-restore-h"><h2 id="dlg-restore-h">백업 불러오기</h2>
@@ -479,13 +479,13 @@
 </main>
 <script src="vendor/d3.min.js"></script>
 <script src="vendor/pako_inflate.min.js"></script>
-<script src="core.js?v=22"></script>
-<script src="cloud.js?v=22"></script>
-<script src="store.js?v=22"></script>
-<script src="drive.js?v=22"></script>
-<script src="dashboard.js?v=22"></script>
-<script src="catman.js?v=22"></script>
-<script src="ui.js?v=22"></script>
-<script src="mobile.js?v=22"></script>
+<script src="core.js?v=23"></script>
+<script src="cloud.js?v=23"></script>
+<script src="store.js?v=23"></script>
+<script src="drive.js?v=23"></script>
+<script src="dashboard.js?v=23"></script>
+<script src="catman.js?v=23"></script>
+<script src="ui.js?v=23"></script>
+<script src="mobile.js?v=23"></script>
 </body>
 </html>

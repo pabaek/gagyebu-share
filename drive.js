@@ -1,4 +1,4 @@
-// 내 구글 드라이브에 자동 저장. 내역은 늘 이 기기에 먼저 저장하고, 드라이브의 파일 하나와 맞춘다.
+// 내 구글 드라이브에 자동 저장. 파일은 숫자 비밀번호로 잠근다(store.js). 내역은 늘 이 기기에 먼저 저장하고, 드라이브의 파일 하나와 맞춘다.
 // 권한은 drive.file 하나만 받는다: 이 앱이 만든 파일만 볼 수 있고, 다른 파일은 볼 수 없다. 출입증은 1시간짜리라 열 때 조용히 다시 받는다
 window.GBDrive = (() => {
   const S = GBStore, M = GBMode, ON = M.isDrive, SCOPE = 'https://www.googleapis.com/auth/drive.file', API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -48,6 +48,9 @@ window.GBDrive = (() => {
     return json(`${UP}${id ? `/${id}` : ''}?uploadType=multipart&fields=${META}`, { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(head)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(body)}\r\n--${b}--` });
   }
 
+  // 드라이브 파일 읽기. v1은 잠그지 않던 첫 버전
+  const grab = async (id) => { let v; try { v = await json(`${API}/files/${id}?alt=media`); } catch (e) { if (e.code) throw e; throw fail('file'); } if (v?.app !== 'gagyebu-share' || !(v.v === 1 ? Array.isArray(v.raw) : v.v === 2 && v.pin && v.data)) throw fail('file'); if (v.v === 2) v.pin = S.file.read(v.pin); return v; };
+
   /* ---------- 맞추기 ---------- */
   let st = { p: ON ? 'wait' : 'off', at: 0 }, subs = [], timer = 0, running = null, again = false, tries = 0;
   const tell = (p, x = {}) => { st = { ...st, ...x, p }; subs.forEach((f) => f(st)); };
@@ -59,19 +62,19 @@ window.GBDrive = (() => {
     for (let i = 0; i < 6; i++) {
       let f = d.id ? await peek(d.id) : null; if (!f) { f = (await find('data'))[0] || null; if (d.id && (!f || f.id !== d.id)) d = { mail: d.mail }; }
       if (f && f.headRevisionId !== d.head) { // 다른 기기가 올린 것이 있다
-        let v; try { v = await json(`${API}/files/${f.id}?alt=media`); } catch (e) { if (e.code) throw e; throw fail('file'); }
-        if (v?.app !== 'gagyebu-share' || v.v !== 1 || !Array.isArray(v.raw)) throw fail('file');
-        const R = pack(v), revs = Array.isArray(v.revs) ? v.revs.slice(-40) : [], n = (await S.driveGet()).state.raw.length;
+        const v = await grab(f.id); if (v.v === 2 && v.pin.id !== S.file.id()) { S.file.other(v.pin); throw fail('pin'); }
+        if (v.v === 2 && v.pin.t > S.file.t()) await S.file.take(v.pin);
+        const R = pack(v.v === 2 ? await S.file.open(v) : v), revs = Array.isArray(v.revs) ? v.revs.slice(-40) : [], n = (await S.driveGet()).state.raw.length;
         // 내가 마지막으로 올린 것이 상대가 올리면서 덮였으면(거의 동시에 올린 경우) 그 앞의 것을 기준으로 다시 합친다
         const base = d.base && revs.includes(d.rev) ? d.base : d.prev && revs.includes(d.prev.rev) ? d.prev.base : EMPTY;
-        d = { mail: d.mail, id: f.id, head: f.headRevisionId, rev: v.rev || '', revs, base: R, prev: null };
+        d = { mail: d.mail, id: f.id, head: f.headRevisionId, rev: v.rev || '', revs, base: R, prev: null, pinT: v.v === 2 ? v.pin.t : 0 };
         await S.driveTx((s) => ({ state: { ...S.blank(), ...merge(base, pack(s), R), filePw: s.filePw, lastBackup: s.lastBackup }, d })); got = Math.max(got, R.raw.length - n);
       }
-      const { state } = await S.driveGet(), mine = pack(state); if (f && norm(mine) === norm(d.base)) return got;
+      const { state } = await S.driveGet(), mine = pack(state); if (f && d.pinT === S.file.t() && norm(mine) === norm(d.base)) return got;
       const now = f && await peek(f.id); if (f && (!now || now.headRevisionId !== d.head)) continue;
-      const rev = rnd(6), revs = [...(d.revs || []), rev].slice(-40), up = await send(f && f.id, { app: 'gagyebu-share', v: 1, savedAt: new Date().toISOString(), ...mine, rev, revs });
+      const rev = rnd(6), revs = [...(d.revs || []), rev].slice(-40), up = await send(f && f.id, { app: 'gagyebu-share', v: 2, savedAt: new Date().toISOString(), pin: S.file.pin(), ...(await S.file.seal(mine)), rev, revs }), pinT = S.file.t();
       if (!f) { const first = (await find('data'))[0]; if (first && first.id !== up.id) { await json(`${API}/files/${up.id}?fields=id`, { method: 'PATCH', headers: JS, body: '{"trashed":true}' }); continue; } } // 두 기기가 함께 처음 만들었으면 먼저 만든 것을 같이 쓴다
-      d = { mail: d.mail, id: up.id, head: up.headRevisionId, rev, revs, base: mine, prev: { rev: d.rev || '', base: d.base || EMPTY } }; await S.driveTx((s) => ({ d }));
+      d = { mail: d.mail, id: up.id, head: up.headRevisionId, rev, revs, pinT, base: mine, prev: { rev: d.rev || '', base: d.base || EMPTY } }; await S.driveTx((s) => ({ d }));
     }
     return got;
   }
@@ -82,7 +85,7 @@ window.GBDrive = (() => {
       tell('busy');
       try { const got = await locked(round); tries = 0; const { d } = await S.driveGet(); tell('ok', { at: Date.now(), mail: d.mail, got, dirty: false }); }
       catch (e) {
-        const p = { need: 'need', net: 'net', full: 'full', file: 'file', who: 'who' }[e.code] || 'error'; if (p === 'error') console.error(e);
+        if (e.code === 'pin') return; const p = { need: 'need', net: 'net', full: 'full', file: 'file', who: 'who' }[e.code] || 'error'; if (p === 'error') console.error(e);
         tell(p, { mail: e.code === 'who' ? e.message : st.mail, dirty: await dirty().catch(() => true) }); if (p === 'net' && tries++ < 6) timer = setTimeout(sync, Math.min(3e5, 8000 * 2 ** tries));
       } finally { running = null; if (again) { again = false; if (st.p === 'ok') timer = setTimeout(sync, 1000); } }
     })(); return running;
@@ -95,16 +98,21 @@ window.GBDrive = (() => {
     M.put('gb-dq', String(Date.now())); connect(true); return true;
   }
   async function wake() { if (token()) return sync(); const r = await renew(); if (r) return; const { d } = await S.driveGet(); tell(r === null ? 'net' : 'need', { mail: d?.mail, dirty: await dirty() }); }
-  let seen = Date.now();
+  let seen = Date.now(), started = false;
   return {
-    on: ON, connect, sync, merge: (b, l, r) => merge(b ? pack(b) : EMPTY, pack(l), pack(r)), status: () => st, onStatus(f) { subs.push(f); f(st); },
+    on: ON, connect, sync,
+    // 잠금 화면을 띄우기 전에: 출입증이 끝났으면 구글을 먼저 다녀와서, 비밀번호를 두 번 묻지 않게 한다
+    async ready() { if (!token() && await renew()) await new Promise(() => {}); },
+    async remotePin() { if (!token()) { const r = await renew(); if (r) await new Promise(() => {}); throw fail(r === null ? 'net' : 'need'); } const mail = (await json(`${API}/about?fields=user(emailAddress)`)).user.emailAddress; M.put('gb-dm', mail); const f = (await find('data'))[0], v = f && await grab(f.id); return v && v.v === 2 ? v.pin : null; },
+    // 비밀번호를 잊어 새로 시작할 때: 드라이브의 파일은 휴지통으로 옮긴다 (30일 안에는 드라이브에서 되살릴 수 있다)
+    async erase() { for (const f of await find('data')) await json(`${API}/files/${f.id}?fields=id`, { method: 'PATCH', headers: JS, body: '{"trashed":true}' }); }, merge: (b, l, r) => merge(b ? pack(b) : EMPTY, pack(l), pack(r)), status: () => st, onStatus(f) { subs.push(f); f(st); },
     changed() { if (!ON) return; if (!token()) return void tell('need', { dirty: true }); st.dirty = true; clearTimeout(timer); timer = setTimeout(sync, 2500); },
     async start() {
-      if (!ON) return; await wake();
+      if (!ON) return; await wake(); if (started) return; started = true;
       addEventListener('online', wake);
       document.addEventListener('visibilitychange', () => { if (document.hidden) { seen = Date.now(); if (st.dirty && token()) sync(); } else if (Date.now() - seen > 6e4) wake(); });
     },
-    // 끄기: 이 기기의 내역과 드라이브의 파일은 그대로 둔다
-    off() { ['gb-dt', 'gb-dfail', 'gb-dm', 'gb-dq'].forEach((k) => M.put(k, '')); M.set('local'); location.reload(); },
+    // 끄기: 이 기기의 내역은 잠금을 풀어 두고, 드라이브의 파일은 그대로 둔다. fresh: 아직 비밀번호를 정하거나 넣기 전
+    async off(fresh) { if (!fresh) await S.driveOff(); ['gb-dt', 'gb-dfail', 'gb-dm', 'gb-dq'].forEach((k) => M.put(k, '')); M.set('local'); location.reload(); },
   };
 })();

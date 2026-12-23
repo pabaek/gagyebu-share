@@ -1,9 +1,9 @@
 // 저장과 화면 갱신. 저장 방식은 boot.js의 GBMode가 정한다.
 //  - 이 기기에만: 이 브라우저의 IndexedDB(gagyebu-share)에만 둔다
-//  - 구글 드라이브: 이 기기에 저장한 뒤 drive.js가 내 드라이브의 파일과 맞춘다
+//  - 구글 드라이브: 숫자 비밀번호로 잠가 이 기기에 저장한 뒤, drive.js가 내 드라이브의 잠긴 파일과 맞춘다
 //  - 동기화: 숫자 비밀번호로 잠근 뒤 로그인한 계정의 저장소에 둔다. 비밀번호와 풀린 내역은 보내지 않는다
 window.GBStore = (() => {
-  const SYNC = GBMode.isSync;
+  const SYNC = GBMode.isSync, DRIVE = GBMode.isDrive;
   const blank = () => ({ raw: [], edits: [], cash: [], okCards: [], name: '', askMin: 50000, sites: [], rules: { list: [] }, filePw: '', lastBackup: '', updated: '' });
   const fail = (code, message) => Object.assign(new Error(message), { code });
   let state = blank(), sampleMode = false, volatile = false;
@@ -22,17 +22,6 @@ window.GBStore = (() => {
     });
   };
   const localGet = async () => { const d = await db(); return clean(await new Promise((ok, no) => { const g = d.transaction('kv').objectStore('kv').get('state'); g.onsuccess = () => ok(g.result); g.onerror = () => no(g.error); })); };
-
-  // 드라이브와 맞춘 기록(d)을 내역과 같은 곳에 둔다. 브라우저가 지우면 함께 지워져서, 빈 내역이 드라이브를 덮지 않는다
-  const driveGet = async () => { const db1 = await db(); return new Promise((ok, no) => { const s = db1.transaction('kv').objectStore('kv'), a = s.get('state'), b = s.get('drive'); b.onsuccess = () => ok({ state: clean(a.result), d: b.result || null }); a.onerror = b.onerror = () => no(b.error || a.error); }); };
-  const driveTx = async (fn) => {
-    const db1 = await db(), next = await new Promise((ok, no) => {
-      const t = db1.transaction('kv', 'readwrite'), s = t.objectStore('kv'), g = s.get('state'); let v;
-      g.onsuccess = () => { try { v = fn(clean(g.result)); if (v.state) { v.state = clean(v.state); s.put(v.state, 'state'); } if (v.d) s.put(v.d, 'drive'); else if (v.d === null) s.delete('drive'); } catch (e) { t.abort(); no(e); } };
-      t.oncomplete = () => ok(v); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error('저장 실패'));
-    });
-    if (next.state && !sampleMode) { state = next.state; dash.refresh(); }
-  };
 
   /* ---------- 자료 다듬기 ---------- */
   const str = (v, n = 200) => String(v ?? '').slice(0, n);
@@ -76,15 +65,61 @@ window.GBStore = (() => {
   const pipe = async (u, s) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(s)).arrayBuffer());
   const kek = async (pw, salt, iter) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, await crypto.subtle.importKey('raw', enc.encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['wrapKey', 'unwrapKey']);
   const aad = (n, id) => enc.encode(`gagyebu|${id}|${n}`);
-  const seal = async (n, v) => { const iv = rnd(12), z = await pipe(enc.encode(JSON.stringify(v)), new CompressionStream('gzip')), data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(n, meta.id) }, key, z)); if (data.length > 1000000) throw fail('big', '내역이 저장 한도를 넘었어요.'); return { v: 1, id: meta.id, iv, data, rev: [...rnd(8)].map((x) => x.toString(16).padStart(2, '0')).join('') }; };
+  const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, un64 = (s) => Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0));
+  const seal = async (n, v, max = 1000000) => { const iv = rnd(12), z = await pipe(enc.encode(JSON.stringify(v)), new CompressionStream('gzip')), data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(n, meta.id) }, key, z)); if (data.length > max) throw fail('big', '내역이 저장 한도를 넘었어요.'); return { v: 1, id: meta.id, iv, data, rev: [...rnd(8)].map((x) => x.toString(16).padStart(2, '0')).join('') }; };
   const unseal = async (n, d) => JSON.parse(dec.decode(await pipe(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.iv, additionalData: aad(n, meta.id) }, key, d.data)), new DecompressionStream('gzip'))));
-  const wrap = async (pw, dk, id) => { const salt = rnd(16), iv = rnd(12); return { v: 1, id, pin: pw.length, salt, iter: ITER, iv, key: new Uint8Array(await crypto.subtle.wrapKey('raw', dk, await kek(pw, salt, ITER), { name: 'AES-GCM', iv, additionalData: aad('key', id) })) }; };
+  const wrap = async (pw, dk, id) => { const salt = rnd(16), iv = rnd(12); return { v: 1, id, pin: pw.length, ...(DRIVE ? { t: Date.now() } : {}), salt, iter: ITER, iv, key: new Uint8Array(await crypto.subtle.wrapKey('raw', dk, await kek(pw, salt, ITER), { name: 'AES-GCM', iv, additionalData: aad('key', id) })) }; };
   const unwrap = async (pw, m, open = false) => { try { return await crypto.subtle.unwrapKey('raw', m.key, await kek(pw, m.salt, m.iter), { name: 'AES-GCM', iv: m.iv, additionalData: aad('key', m.id) }, 'AES-GCM', open, ['encrypt', 'decrypt']); } catch { throw fail('password', '비밀번호가 맞지 않아요.'); } };
 
   /* ---------- 이 기기에 열쇠 기억 (꺼낼 수 없는 형태로) ---------- */
   const idb = (mode, f) => new Promise((ok, no) => { const q = indexedDB.open('gagyebu', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onerror = () => no(q.error); q.onsuccess = () => { const t = q.result.transaction('kv', mode), r = f(t.objectStore('kv')); t.oncomplete = () => { q.result.close(); ok(r && r.result); }; t.onerror = () => { q.result.close(); no(t.error); }; }; });
   const keep = async (yes) => { kept = yes; try { await idb('readwrite', (s) => (yes ? s.put({ uid: user.uid, id: meta.id, key }, 'key') : s.delete('key'))); } catch { kept = false; } };
 
+
+  /* ---------- 구글 드라이브를 쓸 때: 이 기기의 내역도 비밀번호로 잠가 둔다 ----------
+     kv에 state(내역), drive(드라이브와 맞춘 기록), pin(비밀번호로 감싼 열쇠). 브라우저가 지우면 셋이 함께 지워져서, 빈 내역이 드라이브를 덮지 않는다 */
+  const kvGet = async (names) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('kv'), s = t.objectStore('kv'), q = names.map((n) => s.get(n)); t.oncomplete = () => ok(q.map((x) => x.result)); t.onerror = t.onabort = () => no(t.error); }); };
+  const kvPut = async (set, same) => { const d = await db(); return new Promise((ok, no) => {
+    const t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'), a = s.get('state'), b = s.get('drive'); let done = false;
+    b.onsuccess = () => { if (same && (same[0] !== (a.result && a.result.rev) || same[1] !== (b.result && b.result.rev))) return; done = true; for (const [n, v] of Object.entries(set)) { if (v == null) s.delete(n); else s.put(v, n); } };
+    t.oncomplete = () => ok(done); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error('저장 실패'));
+  }); };
+  const openBox = async (n, r) => { if (!r || !r.lock) return r; if (!key || r.id !== meta.id) throw fail('locked', '잠겨 있어요. 새로 고쳐 주세요.'); return unseal(n, r); };
+  const closeBox = async (n, v) => (v == null ? null : key ? { ...(await seal(n, v, 5e7)), lock: 1 } : v);
+  const driveGet = async () => { const [a, b] = await kvGet(['state', 'drive']); return { state: clean(await openBox('state', a)), d: (await openBox('drive', b)) || null }; };
+  // 읽고-고치고-쓰는 사이에 다른 탭이 먼저 썼으면 다시 한다
+  async function driveTx(fn) {
+    for (let i = 0; i < 12; i++) {
+      const [a, b] = await kvGet(['state', 'drive']), v = fn(clean(await openBox('state', a))), set = {};
+      if (v.state) { v.state = clean(v.state); set.state = await closeBox('state', v.state); } if (v.d !== undefined) set.drive = await closeBox('drive', v.d);
+      if (!(await kvPut(set, [a && a.rev, b && b.rev]))) continue;
+      if (v.state && !sampleMode) { state = v.state; if (!v.quiet) dash.refresh(); } return;
+    }
+    throw new Error('busy');
+  }
+  // 비밀번호를 새로 정하거나 다른 기기에서 정한 비밀번호를 받으면, 이 기기의 내역을 그 열쇠로 다시 잠근다
+  async function rekey(m, k) { const { state: s, d } = await driveGet(), old = [meta, key]; meta = m; key = k; try { await kvPut({ state: await closeBox('state', s), drive: await closeBox('drive', d && { ...d, pinT: -1 }), pin: m }); } catch (e) { [meta, key] = old; throw e; } }
+  // 열쇠를 이 기기에 둔다. '묻지 않기'를 고르지 않았으면 5분만 쓸 수 있다 (새로 고침이나 구글 화면을 다녀올 때 다시 묻지 않으려고)
+  const HOLD = 3e5, hold = () => idb('readwrite', (s) => s.put({ id: meta.id, key, keep: kept, t: Date.now() }, 'dkey')).catch(() => { kept = false; });
+  const held = async () => { try { const r = await Promise.race([idb('readonly', (s) => s.get('dkey')), new Promise((ok) => setTimeout(ok, 3000))]); if (r && r.id === meta.id && (r.keep || Math.abs(Date.now() - r.t) < HOLD)) { kept = !!r.keep; return r.key; } if (r) await idb('readwrite', (s) => s.delete('dkey')); } catch {} return null; };
+  let pend = null, beat = 0;
+  async function driveOpen() { await hold(); clearInterval(beat); beat = setInterval(() => { if (!document.hidden && key) hold(); }, 60000); state = (await driveGet()).state; phase('open'); if (!sampleMode) dash.refresh(); GBDrive.start(); }
+  async function startDrive(f) {
+    listener = f; phase('busy');
+    try {
+      const [p] = await kvGet(['pin']);
+      if (p) { meta = p; key = await held(); if (key) return await driveOpen(); await GBDrive.ready(); return phase('locked'); }
+      pend = await GBDrive.remotePin(); phase(pend ? 'locked' : 'new');
+    } catch (e) { console.error(e); phase('error', e.code === 'need' ? '구글 드라이브 연결이 풀렸어요. 다시 연결해 주세요. 내역은 그대로 있어요.' : e.code === 'file' ? '드라이브의 가계부 파일을 읽지 못했어요. 드라이브의 버전 기록에서 되돌린 뒤 새로 고쳐 주세요.' : '구글 드라이브를 확인하지 못했어요. 인터넷을 확인하고 새로 고쳐 주세요.'); }
+  }
+  document.addEventListener('visibilitychange', () => { if (DRIVE && document.hidden && key) hold(); });
+  const file = { // 드라이브에 올리는 파일도 같은 열쇠로 잠근다
+    seal: async (v) => { const r = await seal('file', v, 5e7); return { iv: b64(r.iv), data: b64(r.data) }; }, open: async (v) => { try { return await unseal('file', { iv: un64(v.iv), data: un64(v.data) }); } catch { throw fail('file'); } },
+    pin: () => ({ ...meta, salt: b64(meta.salt), iv: b64(meta.iv), key: b64(meta.key) }), read: (p) => { const n = Number(p.iter); if (!/^[0-9a-f]{16}$/.test(p.id) || ![4, 6].includes(p.pin) || !(n >= 1e5 && n <= 5e6)) throw fail('file'); return { v: 1, id: p.id, pin: p.pin, iter: n, t: Number(p.t) || 0, salt: un64(p.salt), iv: un64(p.iv), key: un64(p.key) }; },
+    id: () => meta.id, t: () => meta.t || 0, take: async (p) => { meta = p; await kvPut({ pin: p }); }, // 다른 기기에서 비밀번호를 바꿨다
+    other: (p) => { pend = p; phase('locked', '다른 기기에서 비밀번호를 새로 정했어요. 그 비밀번호를 넣어 주세요. 이 기기의 내역은 그대로 있고, 열면 합쳐져요.'); },
+  };
+  const driveOff = async () => { const { state: s, d } = await driveGet(); await kvPut({ state: s, drive: d, pin: null }); await idb('readwrite', (x) => x.delete('dkey')).catch(() => {}); };
 
   /* ---------- 동기화: 로그인 → 비밀번호 → 열림 ---------- */
   let slow = 0; // '여는 중'에서 15초 넘게 멈추면 그대로 두지 않고 다시 할 수 있게 알린다
@@ -131,15 +166,18 @@ window.GBStore = (() => {
   async function create(pw, remember, first = {}) {
     strong(pw); const id = [...rnd(8)].map((x) => x.toString(16).padStart(2, '0')).join(''), dk = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']), m = await wrap(pw, dk, id);
     const safe = await crypto.subtle.importKey('raw', await crypto.subtle.exportKey('raw', dk), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    if (DRIVE) { await rekey(m, safe); kept = remember; return driveOpen(); }
     meta = m; key = safe; let ok = false;
     try { const { raw: r0, ...rest } = clean(first), [a, b] = [await seal('raw', { raw: r0 }), await seal('data', rest)]; ok = await Cl.transact(['meta'], async (g) => (g.meta ? { value: false } : { set: { meta: m, raw: a, data: b, tx: null, user: null }, value: true })); } catch (e) { key = null; meta = null; throw e; }
     if (!ok) { key = null; meta = null; watch0(); throw fail('exists', '다른 기기에서 이미 비밀번호를 정했어요. 그 비밀번호를 넣어 주세요.'); }
     await keep(remember); open();
   }
-  async function unlock(pw, remember) { const k = await unwrap(pw, meta); key = k; await keep(remember); phase('busy'); open(); }
-  async function changePw(now, next) { strong(next); const dk = await unwrap(now, meta, true), m = await wrap(next, dk, meta.id); await Cl.transact(['meta'], async (g) => { if (!g.meta || g.meta.id !== m.id) throw new Error('changed'); return { set: { meta: m } }; }); meta = m; }
-  const lock = async () => { await keep(false); location.reload(); };
-  const wipe = () => Cl.transact(['meta'], async () => ({ set: { meta: null, raw: null, data: null, tx: null, user: null } }));
+  async function unlock(pw, remember) {
+    if (DRIVE) { if (pend) { await rekey(pend, await unwrap(pw, pend)); pend = null; } else key = await unwrap(pw, meta); kept = remember; return driveOpen(); }
+    const k = await unwrap(pw, meta); key = k; await keep(remember); phase('busy'); open(); }
+  async function changePw(now, next) { strong(next); const dk = await unwrap(now, meta, true), m = await wrap(next, dk, meta.id); if (DRIVE) { await file.take(m); GBDrive.sync(); return; } await Cl.transact(['meta'], async (g) => { if (!g.meta || g.meta.id !== m.id) throw new Error('changed'); return { set: { meta: m } }; }); meta = m; }
+  const lock = async () => { if (DRIVE) { const k = key; key = null; clearInterval(beat); if (k) await idb('readwrite', (s) => s.delete('dkey')).catch(() => {}); } else await keep(false); location.reload(); };
+  const wipe = async () => { if (DRIVE) { await GBDrive.erase(); await kvPut({ state: null, drive: null, pin: null }); await idb('readwrite', (s) => s.delete('dkey')).catch(() => {}); key = null; meta = null; pend = null; state = blank(); return phase('new'); } return Cl.transact(['meta'], async () => ({ set: { meta: null, raw: null, data: null, tx: null, user: null } })); };
 
 
   // 폰과 PC에서 함께 고쳐도 서로 덮어쓰지 않게 한 묶음으로 처리한다. 거래(raw)는 바뀌었을 때만 쓴다
@@ -157,24 +195,25 @@ window.GBStore = (() => {
   async function update(fn) {
     if (sampleMode || (volatile && !SYNC)) state = fn(state);
     else if (SYNC) await syncUpdate(fn);
-    else { state = await localTx(fn); window.GBDrive?.changed(); }
+    else if (DRIVE) { if (!key) throw new Error('locked'); await driveTx((s) => ({ state: fn(s), quiet: 1 })); GBDrive.changed(); }
+    else state = await localTx(fn);
     dash.refresh();
   }
   // 저장 방식 바꾸기. 원래 있던 곳의 내역은 지우지 않는다
   const toSync = () => { ['gb-dt', 'gb-dfail', 'gb-dm', 'gb-dq'].forEach((k) => GBMode.put(k, '')); if (!GBMode.set('sync')) throw new Error('mode'); location.reload(); };
-  async function toLocal() { const s = { ...state, filePw: '' }; if (key) await localTx(() => s); await keep(false); if (!GBMode.set('local')) throw new Error('mode'); location.reload(); }
+  async function toLocal() { const s = { ...state, filePw: '' }; if (key) await localTx(() => s); await kvPut({ drive: null, pin: null }); await keep(false); if (!GBMode.set('local')) throw new Error('mode'); location.reload(); }
   return {
-    get: () => state, update, clean, blank, isSync: () => SYNC, toSync, toLocal, localGet, driveGet, driveTx, isDrive: () => GBMode.isDrive,
+    get: () => state, update, clean, blank, isSync: () => SYNC, toSync, toLocal, localGet, driveGet, driveTx, startDrive, driveOff, file, isDrive: () => DRIVE, hasPin: () => SYNC || DRIVE, isFresh: () => DRIVE && (!meta || !!pend),
     isSample: () => sampleMode, isVolatile: () => volatile,
-    start, create, unlock, changePw, lock, wipe, user: () => user, isKept: () => kept, isOpen: () => !SYNC || !!key, pin: () => (meta && meta.pin) || 0, login: () => Cl.login(),
-    logout: async () => { await keep(false); await Cl.logout(); await Cl.clearLocal?.(); location.reload(); },
-    async load() { try { state = await localGet(); } catch { volatile = true; } },
+    start, create, unlock, changePw, lock, wipe, user: () => (DRIVE ? { email: GBMode.read('gb-dm') } : user), isKept: () => kept, isOpen: () => (!SYNC && !DRIVE) || !!key, pin: () => ((pend || meta || {}).pin) || 0, login: () => Cl.login(),
+    logout: async () => { if (DRIVE) return GBDrive.off(true); await keep(false); await Cl.logout(); await Cl.clearLocal?.(); location.reload(); },
+    async load() { try { const [a] = await kvGet(['state']); if (a && a.lock && GBMode.set('drive')) { location.reload(); return new Promise(() => {}); } state = await localGet(); } catch { volatile = true; } },
     startSample() {
       sampleMode = true; state = { ...blank(), raw: GBCore.sample(), name: '홍길동' };
       const y = GBCore.classify(state.raw, state).find((r) => r.name === '클라우드 저장공간 1년권'); // 연간 구독을 보여 주려고 '1년마다'로 골라 둔 상태로 시작한다
       if (y) state.edits = [{ id: y.ekey, cat: '주거·고정비', sub: '구독', name: y.name, routine: 2 }];
     },
-    async endSample() { sampleMode = false; state = blank(); if (!SYNC) await this.load(); },
+    async endSample() { sampleMode = false; state = blank(); if (DRIVE) { if (key) state = (await driveGet()).state; } else if (!SYNC) await this.load(); },
     // 화면 코드가 쓰는 저장 통로: edits/<id>, cash/<id>
     db: { doc: (path) => { const [c, id] = path.split('/'); return {
       set: async (v) => { // 화면 코드가 무엇을 넘기든 저장본·백업과 같은 모양으로 다듬어 넣는다
