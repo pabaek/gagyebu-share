@@ -1,5 +1,6 @@
 // 저장과 화면 갱신. 저장 방식은 boot.js의 GBMode가 정한다.
 //  - 이 기기에만: 이 브라우저의 IndexedDB(gagyebu-share)에만 둔다
+//  - 구글 드라이브: 이 기기에 저장한 뒤 drive.js가 내 드라이브의 파일과 맞춘다
 //  - 동기화: 숫자 비밀번호로 잠근 뒤 로그인한 계정의 저장소에 둔다. 비밀번호와 풀린 내역은 보내지 않는다
 window.GBStore = (() => {
   const SYNC = GBMode.isSync;
@@ -21,6 +22,17 @@ window.GBStore = (() => {
     });
   };
   const localGet = async () => { const d = await db(); return clean(await new Promise((ok, no) => { const g = d.transaction('kv').objectStore('kv').get('state'); g.onsuccess = () => ok(g.result); g.onerror = () => no(g.error); })); };
+
+  // 드라이브와 맞춘 기록(d)을 내역과 같은 곳에 둔다. 브라우저가 지우면 함께 지워져서, 빈 내역이 드라이브를 덮지 않는다
+  const driveGet = async () => { const db1 = await db(); return new Promise((ok, no) => { const s = db1.transaction('kv').objectStore('kv'), a = s.get('state'), b = s.get('drive'); b.onsuccess = () => ok({ state: clean(a.result), d: b.result || null }); a.onerror = b.onerror = () => no(b.error || a.error); }); };
+  const driveTx = async (fn) => {
+    const db1 = await db(), next = await new Promise((ok, no) => {
+      const t = db1.transaction('kv', 'readwrite'), s = t.objectStore('kv'), g = s.get('state'); let v;
+      g.onsuccess = () => { try { v = fn(clean(g.result)); if (v.state) { v.state = clean(v.state); s.put(v.state, 'state'); } if (v.d) s.put(v.d, 'drive'); else if (v.d === null) s.delete('drive'); } catch (e) { t.abort(); no(e); } };
+      t.oncomplete = () => ok(v); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error('저장 실패'));
+    });
+    if (next.state && !sampleMode) { state = next.state; dash.refresh(); }
+  };
 
   /* ---------- 자료 다듬기 ---------- */
   const str = (v, n = 200) => String(v ?? '').slice(0, n);
@@ -145,14 +157,14 @@ window.GBStore = (() => {
   async function update(fn) {
     if (sampleMode || (volatile && !SYNC)) state = fn(state);
     else if (SYNC) await syncUpdate(fn);
-    else state = await localTx(fn);
+    else { state = await localTx(fn); window.GBDrive?.changed(); }
     dash.refresh();
   }
   // 저장 방식 바꾸기. 원래 있던 곳의 내역은 지우지 않는다
-  const toSync = () => { if (!GBMode.set('sync')) throw new Error('mode'); location.reload(); };
+  const toSync = () => { ['gb-dt', 'gb-dfail', 'gb-dm', 'gb-dq'].forEach((k) => GBMode.put(k, '')); if (!GBMode.set('sync')) throw new Error('mode'); location.reload(); };
   async function toLocal() { const s = { ...state, filePw: '' }; if (key) await localTx(() => s); await keep(false); if (!GBMode.set('local')) throw new Error('mode'); location.reload(); }
   return {
-    get: () => state, update, clean, blank, isSync: () => SYNC, toSync, toLocal, localGet,
+    get: () => state, update, clean, blank, isSync: () => SYNC, toSync, toLocal, localGet, driveGet, driveTx, isDrive: () => GBMode.isDrive,
     isSample: () => sampleMode, isVolatile: () => volatile,
     start, create, unlock, changePw, lock, wipe, user: () => user, isKept: () => kept, isOpen: () => !SYNC || !!key, pin: () => (meta && meta.pin) || 0, login: () => Cl.login(),
     logout: async () => { await keep(false); await Cl.logout(); await Cl.clearLocal?.(); location.reload(); },

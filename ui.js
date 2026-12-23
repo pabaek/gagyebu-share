@@ -8,7 +8,7 @@
 
   // 저장 방식에 따라 보일 것
   const SYNC = S.isSync(), all = (s, f) => document.querySelectorAll(s).forEach(f), why = (e, t) => (e && e.code && !/^(permission|unavailable|failed|aborted|auth)/.test(e.code) ? e.message : t);
-  all('[data-local]', (el) => { el.hidden = SYNC; }); all('[data-sync]', (el) => { el.hidden = !SYNC; });
+  all('[data-local]', (el) => { el.hidden = SYNC || S.isDrive(); }); all('[data-drive]', (el) => { el.hidden = !S.isDrive(); }); all('[data-sync]', (el) => { el.hidden = !SYNC; });
   /* ---------- 잠금 화면 ---------- */
   let opened = false, carry = null;
   const show = (p, x) => {
@@ -274,5 +274,28 @@
   const picks = document.querySelectorAll('[data-theme-set]'), mark = () => picks.forEach((b) => { const on = b.dataset.themeSet === GBTheme.get(); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('gb-btn2', !on); });
   picks.forEach((b) => b.addEventListener('click', () => { GBTheme.set(b.dataset.themeSet); mark(); })); mark();
 
-  if (SYNC) S.start(show); else S.load().then(() => { $('#volatile').hidden = !S.isVolatile(); dash.refresh(); received(); });
+  /* ---------- 내 구글 드라이브 ---------- */
+  const D = GBDrive, inApp = /KAKAOTALK|NAVER\(|Instagram|FBA[NV]|Twitter|Line\//i.test(navigator.userAgent), join = () => {
+    if (inApp) return toast('다른 앱 안에서는 구글에 로그인할 수 없어요. 크롬이나 사파리에서 열어 주세요.'); if (S.isVolatile()) return toast('이 브라우저에는 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요.');
+    try { D.connect(); } catch { toast('이 브라우저에서는 연결할 수 없어요. 시크릿 모드인지 확인해 주세요.'); }
+  };
+  all('[data-act=to-drive]', (b) => b.addEventListener('click', join));
+  let hello = !!GBMode.back?.ok && GBMode.back.first;
+  D.onStatus((st) => {
+    if (!D.on) return; const bar = $('#drive-bar'), at = st.at ? new Date(st.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '', left = st.dirty ? '아직 드라이브에 안 올라간 내용이 있어요. ' : '';
+    const T = { wait: '드라이브를 확인하고 있어요…', busy: '드라이브와 맞추고 있어요…', ok: `드라이브에 저장돼 있어요. (${at} 확인)`, net: `${left}인터넷에 연결되면 자동으로 맞춰요.`, need: `${left}드라이브 연결이 풀렸어요. 내역은 이 기기에 그대로 있어요.`, full: `${left}구글 드라이브에 남은 공간이 없어요. 공간을 비운 뒤 다시 맞춰 주세요.`, file: `${left}드라이브의 가계부 파일을 읽지 못했어요. 파일을 고쳤다면 드라이브의 버전 기록에서 되돌려 주세요.`, who: `처음 연결한 계정(${st.mail})과 다른 계정이에요. 같은 계정으로 다시 연결하거나, 연결을 끄고 새로 연결해 주세요.`, error: `${left}드라이브와 맞추지 못했어요. 잠시 뒤 다시 해 주세요.` };
+    $('#drive-state').textContent = T[st.p] || ''; $('#drive-who').textContent = st.mail && st.p !== 'who' ? st.mail : '';
+    const redo = ['need', 'who'].includes(st.p), show1 = redo || ['full', 'file', 'error'].includes(st.p) || (st.p === 'busy' && !S.isSample() && !S.get().raw.length); bar.hidden = !show1;
+    bar.querySelector('span').textContent = st.p === 'busy' ? '드라이브에서 내역을 가져오고 있어요…' : T[st.p]; const b = bar.querySelector('button'); b.hidden = st.p === 'busy'; b.textContent = redo ? '다시 연결하기' : '다시 하기'; b.onclick = () => (redo ? join() : D.sync());
+    $('#drive-now').textContent = redo ? '다시 연결하기' : '지금 맞추기'; $('#drive-now').disabled = st.p === 'busy';
+    if (st.p === 'ok') { if (hello) toast(st.got > 0 ? `드라이브에 있던 내역 ${st.got.toLocaleString('ko-KR')}건을 가져왔어요.` : S.get().raw.length ? '이제 내 구글 드라이브에 자동으로 저장돼요.' : '드라이브를 연결했어요. 이제 내역을 넣으면 드라이브에도 저장돼요.'); hello = false; }
+  });
+  $('#drive-now').addEventListener('click', () => (['need', 'who'].includes(D.status().p) ? join() : D.sync()));
+  let offT = 0; $('#drive-off').addEventListener('click', (e) => {
+    if (offT) return D.off(); say($('#drive-msg'), '이 기기에만 저장하는 방식으로 바뀌어요. 이 기기의 내역과 드라이브에 있는 파일은 그대로 남아요.'); e.target.textContent = '한 번 더 누르면 꺼요';
+    offT = setTimeout(() => { offT = 0; e.target.textContent = '드라이브 연결 끄기'; $('#drive-msg').hidden = true; }, 8000);
+  });
+  if (GBMode.back && !GBMode.back.ok && !GBMode.back.quiet) setTimeout(() => toast(GBMode.back.denied ? '드라이브 연결을 취소했어요. 내역은 이 기기에 그대로 있어요.' : '드라이브를 연결하지 못했어요. 다시 해 주세요.'), 300);
+
+  if (SYNC) S.start(show); else S.load().then(() => { $('#volatile').hidden = !S.isVolatile(); dash.refresh(); received(); return D.start(); }).catch((e) => console.error(e));
 })();

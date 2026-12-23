@@ -5,12 +5,13 @@
 ## 저장 방식 (쓰는 사람이 고름)
 
 - **이 기기에만** (기본): 브라우저의 IndexedDB `gagyebu-share`에만 저장합니다. `boot.js`가 외부 연결을 막고 로그인 코드도 받지 않습니다.
-- **로그인해서 동기화**: 숫자 비밀번호로 잠근 뒤 Firestore `gagyebu/{uid}`에 저장합니다. 등록한 계정만 쓸 수 있습니다.
+- **구글 드라이브에 자동 저장**: 이 기기에 저장한 뒤, 쓰는 사람 본인의 구글 드라이브 '가계부' 폴더에 있는 파일 하나와 맞춥니다. 권한은 `drive.file`만 받아서 이 앱이 만든 파일만 볼 수 있습니다. 계정 등록이 필요 없습니다.
+- **등록된 계정으로 동기화**: 숫자 비밀번호로 잠근 뒤 Firestore `gagyebu/{uid}`에 저장합니다. 콘솔에 등록한 계정만 쓸 수 있습니다.
 
 ## 파일
 
 - `boot.js` 저장 방식 / `theme.js` 화면 색 / `config.js` Firebase 설정(공개돼도 되는 값)
-- `core.js` 파일 읽기와 분류, 예전 웹 가계부에서 옮기기(`fromOld`) / `store.js` 저장과 잠금 / `cloud.js` 로그인과 Firestore
+- `core.js` 파일 읽기와 분류, 예전 웹 가계부에서 옮기기(`fromOld`) / `store.js` 저장과 잠금 / `drive.js` 구글 드라이브와 맞추기 / `cloud.js` 로그인과 Firestore
 - `dashboard.js`, `catman.js` 화면 / `ui.js` 넣기·백업·잠금 화면 / `mobile.js` 설치·뒤로가기 / `sw.js` 오프라인과 '공유로 받기'
 - `firestore.rules` 콘솔에 넣은 규칙의 사본. 이메일은 콘솔에만 적습니다
 

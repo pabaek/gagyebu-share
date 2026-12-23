@@ -47,7 +47,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && asking) ask(false); });
 
   /* [공유로 받기: 시험 기능] 공유 목록에 뜨게 하는 설정은 안드로이드 크롬에만 준다. 삼성 인터넷은 이 설정이 있으면 설치에 실패할 수 있다 */
-  if (/Android/.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|; wv\)|KAKAOTALK|EdgA|OPR\//i.test(navigator.userAgent)) document.querySelector('link[rel=manifest]').href = 'manifest-share.webmanifest?v=21';
+  if (/Android/.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|; wv\)|KAKAOTALK|EdgA|OPR\//i.test(navigator.userAgent)) document.querySelector('link[rel=manifest]').href = 'manifest-share.webmanifest?v=22';
 
   /* 앱처럼 설치: 휴대폰에서만 권하고, 닫으면 2주 동안 다시 권하지 않는다 */
   let ev = null; const bar = $('#app-bar');
@@ -56,10 +56,10 @@
   const show = (force) => {
     if (isApp() || (!force && (!isPhone || later() || !(ev || isIOS || inApp)))) return;
     const has = !S.isSample() && S.get().raw.length > 0;
-    $('#app-msg').textContent = kakao ? (S.isSync() ? '카카오톡 안에서는 구글 로그인이 안 돼요. 다른 브라우저로 열어 주세요.' : '카카오톡 안에서는 넣은 내역이 남지 않을 수 있어요. 다른 브라우저로 열어 주세요.')
+    $('#app-msg').textContent = kakao ? (S.isSync() || S.isDrive() ? '카카오톡 안에서는 구글 로그인이 안 돼요. 다른 브라우저로 열어 주세요.' : '카카오톡 안에서는 넣은 내역이 남지 않을 수 있어요. 다른 브라우저로 열어 주세요.')
       : inApp ? "지금은 다른 앱 안에서 열려 있어요. 메뉴에서 '다른 브라우저로 열기'를 누른 뒤 설치해 주세요."
       : ev ? '홈 화면에서 바로 열 수 있어요. 넣은 내역도 그대로 이어져요.'
-      : isIOS ? `공유 버튼을 누르고 '홈 화면에 추가'를 골라 주세요.${S.isSync() ? ' 설치한 앱에서 한 번 더 로그인하면 같은 내역이 보여요.' : ' 지금처럼 쓰면 한동안 열지 않았을 때 내역이 지워질 수 있어요.' + (has ? ' 설치한 앱은 저장 공간이 따로라서, 먼저 관리 탭에서 백업을 만들고 앱에서 불러와야 해요.' : ' 내역은 설치한 앱에서 넣어 주세요.')}`
+      : isIOS ? `공유 버튼을 누르고 '홈 화면에 추가'를 골라 주세요.${S.isSync() ? ' 설치한 앱에서 한 번 더 로그인하면 같은 내역이 보여요.' : S.isDrive() ? ' 설치한 앱에서 드라이브를 한 번 더 연결하면 같은 내역이 보여요.' : ' 지금처럼 쓰면 한동안 열지 않았을 때 내역이 지워질 수 있어요.' + (has ? ' 설치한 앱은 저장 공간이 따로라서, 먼저 관리 탭에서 백업을 만들고 앱에서 불러와야 해요.' : ' 내역은 설치한 앱에서 넣어 주세요.')}`
       : "브라우저 메뉴에서 '홈 화면에 추가' 또는 '앱 설치'를 골라 주세요.";
     $('#app-h').textContent = inApp ? '다른 브라우저에서 열어 주세요' : '앱처럼 설치할 수 있어요';
     $('#app-go').hidden = !(kakao || (ev && !inApp)); $('#app-go').textContent = kakao ? '열기' : '설치'; $('#app-no').textContent = $('#app-go').hidden ? '닫기' : '나중에'; bar.hidden = false;
@@ -77,7 +77,7 @@
   let asked = -1;
   const guard = async (again) => {
     if (S.isSync() || inApp) return;
-    const n = S.isSample() ? 0 : S.get().raw.length + S.get().cash.length, box = $('#keep-state'), risky = isSafari && !isApp();
+    const n = S.isSample() ? 0 : S.get().raw.length + S.get().cash.length, box = $('#keep-state'), risky = isSafari && !isApp() && !S.isDrive();
     if (!again && asked === n) return; asked = n;
     let ok = false; try { ok = await navigator.storage.persisted(); if (!ok && n) ok = await navigator.storage.persist(); } catch {}
     const how = isIOS ? "공유 버튼에서 '홈 화면에 추가'를 고른 뒤" : "사파리의 파일 메뉴에서 'Dock에 추가'를 고른 뒤";
