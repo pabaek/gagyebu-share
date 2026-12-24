@@ -673,3 +673,6 @@ textarea.gb-in { resize: vertical; font-weight: 400; font-size: 13px; line-heigh
 
 #drive-bar[hidden] { display: none; }
 #welcome .gb-syncline { margin-top: 16px; }
+.gb-year { margin: 8px 0 10px; } .gb-year[hidden] { display: none; } .gb-yearh { margin: 0 0 2px; font-size: 13px; font-weight: 600; } .gb-year small { font-size: 12px; font-weight: 400; color: var(--color-fg-muted); }
+.gb-years { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; } .gb-years li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-variant-numeric: tabular-nums; }
+.gb-yearn { font-size: 13px; } .gb-yearn i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; } .gb-years b { font-size: 15px; } .gb-years li:only-child b { font-size: 20px; }

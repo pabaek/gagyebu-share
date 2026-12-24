@@ -1071,6 +1071,22 @@ window.gb = {
   el.replaceChildren(...parts);
  });
 
+ // 고른 항목의 1년 합계: 내역이 있는 마지막 달까지 열두 달 (보고 있는 달과 상관없이 같은 기간)
+ dash.draw('cat-year', (el) => {
+  const s = dash.data('catbym'), mo = dash.data('monthly'), sel = gb.sel(); el.hidden = s.status !== 'ok' || mo.status !== 'ok' || !sel.length || !mo.data.length; if (el.hidden) return;
+  const ms = mo.data.map((r) => r.month).sort(), end = ms[ms.length - 1], from = `${Number(end.slice(0, 4)) - (end.slice(5) === '12' ? 0 : 1)}-${String(Number(end.slice(5)) % 12 + 1).padStart(2, '0')}`, lo = ms[0] > from ? ms[0] : from;
+  const n = (Number(end.slice(0, 4)) - Number(lo.slice(0, 4))) * 12 + Number(end.slice(5)) - Number(lo.slice(5)) + 1, inn = s.data.filter((r) => r.month >= lo), all = d3.sum(inn, (r) => r.amt), sum = (cs) => d3.sum(inn.filter((r) => cs.includes(r.cat)), (r) => r.amt);
+  const ym = (m, y) => `${y ? `${m.slice(0, 4)}년 ` : ''}${Number(m.slice(5))}월`, rows = gb.isSum() ? [[gb.isAll() ? '전체 지출' : `${sel.length}개 합산`, sel, 'var(--gb-accent)']] : sel.map((c, i) => [c, [c], dash.colors[i]]); if (rows.length > 1) rows.push(['합계', sel, '']);
+  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const h = mk('p', 'gb-yearh', n === 12 ? '1년 합계 ' : `${n}달 합계 `); h.append(mk('small', '', n === 1 ? ym(end, 1) : `${ym(lo, 1)} ~ ${ym(end, lo.slice(0, 4) !== end.slice(0, 4))}`));
+  const ul = mk('ul', 'gb-years'); rows.forEach(([name, cs, col]) => {
+   const v = sum(cs), li = mk('li'), nm = mk('span', 'gb-yearn'); if (rows.length > 1 && col) { const i = mk('i'); i.style.background = col; nm.append(i); } nm.append(name);
+   const share = all > 0 && !gb.isAll() ? ` · 전체 지출의 ${v > 0 && v / all < 0.01 ? '1% 미만' : `${Math.round(v / all * 100)}%`}` : '';
+   li.append(nm, mk('b', '', `${gb.won(v)}원`), mk('small', '', `${n > 1 ? `한 달 평균 ${gb.won(v / n)}원` : ''}${share}`.replace(/^ · /, ''))); ul.append(li);
+  });
+  el.replaceChildren(h, ul);
+ });
+
  dash.draw('cat-trend', (el) => {
   const s = dash.data('catbym'), mo = dash.data('monthly');
   if (!gb.status(el, s, '항목별 월 지출')) return;
