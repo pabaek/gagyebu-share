@@ -11,8 +11,8 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-title" content="가계부">
-<link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest?v=24">
-<script src="config.js?v=24"></script><script src="boot.js?v=24"></script><script src="theme.js?v=24"></script><link rel="stylesheet" href="app.css?v=24">
+<link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest?v=25">
+<script src="config.js?v=25"></script><script src="boot.js?v=25"></script><script src="theme.js?v=25"></script><link rel="stylesheet" href="app.css?v=25">
 </head>
 <body>
 <main>
@@ -172,13 +172,13 @@
  </details>
  <details class="gb-fold" id="categories" open>
   <summary>항목별 지출 <button type="button" class="gb-q1" aria-expanded="false" aria-label="항목별 지출 도움말">?</button></summary>
-  <div class="gb-helpbox" hidden><dl><div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M6 7v10" stroke-width="3.4"/></svg>파란 칸</dt><dd>그 달에 많이 쓴 3개 항목이에요. 많이 쓴 순서대로 왼쪽 테두리가 더 진해요.</dd></div><div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><path d="M8 7l4 7H4z"/><path d="M16 17l-4-7h8z" opacity=".5"/></g></svg>지난달과의 차이</dt><dd>▲는 지난달보다 늘어난 금액, ▼는 줄어든 금액이에요.</dd></div><div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2.5" stroke-dasharray="3 2.6"/></svg>점선 테두리 칸</dt><dd>아직 분류하지 않은 '확인 필요'예요. 금액과 상관없이 맨 뒤에 따로 두었어요.</dd></div><div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="7.5"/></svg>항목 누르기</dt><dd>그 항목의 비중, 1년 합계, 월별 그래프, 세부 내역이 아래에 나와요. 맨 앞 '전체 보기'를 누르면 그 달 모든 지출이 날짜별로 나와요.</dd></div></dl></div>
+  <div class="gb-helpbox" hidden><dl><div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M6 7v10" stroke-width="3.4"/></svg>파란 칸</dt><dd>그 달에 많이 쓴 3개 항목이에요. 많이 쓴 순서대로 왼쪽 테두리가 더 진해요.</dd></div><div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><path d="M8 7l4 7H4z"/><path d="M16 17l-4-7h8z" opacity=".5"/></g></svg>지난달과의 차이</dt><dd>▲는 지난달보다 늘어난 금액, ▼는 줄어든 금액이에요.</dd></div><div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2.5" stroke-dasharray="3 2.6"/></svg>점선 테두리 칸</dt><dd>아직 분류하지 않은 '확인 필요'예요. 금액과 상관없이 맨 뒤에 따로 두었어요.</dd></div><div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="7.5"/></svg>항목 누르기</dt><dd>그 항목의 비중, 1년 합계, 월별 그래프, 세부 내역이 아래에 나와요. 여러 개를 보려면 Ctrl(맥은 ⌘)을 누른 채 누르거나, 폰에서는 길게 누르세요. 3개까지는 따로 비교할 수 있고, 더 고르면 합쳐서 보여요. 맨 앞 '전체 보기'를 누르면 그 달 모든 지출이 날짜별로 나와요.</dd></div></dl></div>
   <div class="gb-tilebar">
-   <div class="gb-seg" role="group" aria-label="비교 개수">
-    <button type="button" class="gb-cmp-btn" data-cmp="1" aria-pressed="true">하나씩</button>
-    <button type="button" class="gb-cmp-btn" data-cmp="2" aria-pressed="false">2개 비교</button>
-    <button type="button" class="gb-cmp-btn" data-cmp="3" aria-pressed="false">3개 비교</button>
-    <button type="button" class="gb-cmp-btn" data-cmp="0" aria-pressed="false">여러 개 합산</button>
+   <button type="button" class="gb-btn gb-btn2 gb-multi" aria-pressed="false">여러 개 고르기</button>
+   <span class="gb-note gb-pickhint"><span class="gb-mouse">Ctrl(맥은 ⌘)을 누르고 눌러도 돼요</span><span class="gb-touch">항목을 길게 눌러도 돼요</span></span>
+   <div class="gb-seg gb-viewseg" role="group" aria-label="여러 항목 보는 방식" hidden>
+    <button type="button" class="gb-cmp-btn" data-cmp="1" aria-pressed="true">따로 비교</button>
+    <button type="button" class="gb-cmp-btn" data-cmp="0" aria-pressed="false">합쳐서 보기</button>
    </div>
    <label class="gb-check gb-csum-wrap" hidden><input type="checkbox" class="gb-csum"> 합산 추이도 보기</label>
    <button type="button" class="gb-linkbtn gb-clear">선택 해제</button>
@@ -460,7 +460,7 @@
  </section>
  </div>
  </div>
-  <p class="gb-ver">가계부 v2.3.0</p>
+  <p class="gb-ver">가계부 v2.4.0</p>
 </div>
 <dialog id="dlg-import" aria-labelledby="dlg-import-h"><h2 id="dlg-import-h">내역 넣기</h2><div id="dlg-import-slot"></div></dialog>
 <dialog id="dlg-restore" aria-labelledby="dlg-restore-h"><h2 id="dlg-restore-h">백업 불러오기</h2>
@@ -480,13 +480,13 @@
 </main>
 <script src="vendor/d3.min.js"></script>
 <script src="vendor/pako_inflate.min.js"></script>
-<script src="core.js?v=24"></script>
-<script src="cloud.js?v=24"></script>
-<script src="store.js?v=24"></script>
-<script src="drive.js?v=24"></script>
-<script src="dashboard.js?v=24"></script>
-<script src="catman.js?v=24"></script>
-<script src="ui.js?v=24"></script>
-<script src="mobile.js?v=24"></script>
+<script src="core.js?v=25"></script>
+<script src="cloud.js?v=25"></script>
+<script src="store.js?v=25"></script>
+<script src="drive.js?v=25"></script>
+<script src="dashboard.js?v=25"></script>
+<script src="catman.js?v=25"></script>
+<script src="ui.js?v=25"></script>
+<script src="mobile.js?v=25"></script>
 </body>
 </html>

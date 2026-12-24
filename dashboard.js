@@ -142,8 +142,7 @@ window.gb = {
 
  gb.selOf = (p, bycat) => { // 고른 항목. 아직 안 골랐으면 가장 많이 쓴 항목
   if (p.all) return [...new Set([...(gb.now || gb.ix()).list('지출').map((x) => x.name), ...bycat.map((r) => r.cat)])]; // '전체'
-  const sum = p.cmp !== null && p.cmp !== undefined && Number(p.cmp) === 0, n = sum ? Infinity : Math.min(3, Math.max(1, Number(p.cmp) || 1));
-  if (Array.isArray(p.cats)) { const v = p.cats.filter((c) => (gb.now || gb.ix()).list('지출').some((x) => x.name === c) || bycat.some((r) => r.cat === c)); if (v.length || !p.cats.length) return v.slice(-n); }
+  if (Array.isArray(p.cats)) { const v = p.cats.filter((c) => (gb.now || gb.ix()).list('지출').some((x) => x.name === c) || bycat.some((r) => r.cat === c)); if (v.length || !p.cats.length) return v; }
   return bycat.length ? [bycat[0].cat] : [];
  };
  // 원형 그래프: 큰 5개 + 나머지. 환불로 0원 이하가 된 항목은 뺀다
@@ -353,30 +352,31 @@ window.gb = {
  });
 
  gb.isAll = () => !!dash.params().all;
- gb.isSum = () => gb.isAll() || Number(dash.params().cmp) === 0 && dash.params().cmp !== null && dash.params().cmp !== undefined;
- gb.cmp = () => (gb.isSum() ? Infinity : Math.min(3, Math.max(1, Number(dash.params().cmp) || 1)));
+ // 하나만 누르면 그것만, Ctrl(맥은 ⌘)을 누르거나 '여러 개 고르기'를 켜면 더하기. 둘 이상이면 따로 비교하거나 합쳐서 본다. 색이 세 가지라 넷부터는 합쳐서만
+ gb.MAXEACH = 3; gb.multi = false;
+ gb.isSum = () => { if (gb.isAll()) return true; const n = gb.sel().length, c = dash.params().cmp; return n > gb.MAXEACH || (n > 1 && c != null && Number(c) === 0); };
+ gb.cmp = () => (gb.isSum() ? Infinity : Math.max(1, gb.sel().length));
  gb.sel = () => { const b = dash.data('bycat'); return gb.selOf(dash.params(), b.status === 'ok' ? b.data : []); };
  gb.goMonth = (month) => { const c = dash.params().cats; if (gb.isAll()) { dash.setParams({ month }); return; } dash.setParams({ month, cats: Array.isArray(c) ? c : gb.sel() }); }; // 달을 옮겨도 보던 항목을 이어 본다
- gb.pickCat = (cat) => {
-  const c0 = dash.params().cmp, n = c0 != null && Number(c0) === 0 ? Infinity : Math.min(3, Math.max(1, Number(c0) || 1));
-  let cur = gb.isAll() ? [] : gb.sel();
-  if (n === 1) cur = cur.length === 1 && cur[0] === cat ? [] : [cat];
-  else {
-   cur = cur.includes(cat) ? cur.filter((x) => x !== cat) : [...cur, cat];
-   if (cur.length > n) cur = cur.slice(cur.length - n);
-  }
-  dash.setParams({ cats: cur, all: false });
+ gb.pickCat = (cat, e, add) => {
+  const cur = gb.isAll() ? [] : gb.sel(), plus = add || gb.multi || !!(e && (e.ctrlKey || e.metaKey || e.shiftKey));
+  dash.setParams({ all: false, cats: !plus ? (cur.length === 1 && cur[0] === cat ? [] : [cat]) : !cur.includes(cat) ? [...cur, cat] : add ? cur : cur.filter((x) => x !== cat) });
  };
- document.querySelectorAll('.gb-cmp-btn').forEach((b) => b.addEventListener('click', () => {
-  const n = Number(b.dataset.cmp);
-  const c = dash.params().cats, cur = gb.isAll() ? (Array.isArray(c) && c.length ? c : dash.data('bycat').data.slice(0, 1).map((r) => r.cat)) : gb.sel();
-  dash.setParams({ all: false, cmp: n, cats: n === 0 ? cur : cur.slice(-n) });
- }));
+ // 폰에서는 길게 누르면 여러 개 고르기가 켜진다
+ gb.hold = (b, cat) => {
+  let t = 0, x = 0, y = 0; const off = () => clearTimeout(t);
+  b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; [x, y] = [e.clientX, e.clientY]; off(); t = setTimeout(() => { gb.heldAt = Date.now(); if (navigator.vibrate) navigator.vibrate(15); gb.setMulti(true); gb.pickCat(cat, null, true); }, 450); });
+  b.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) off(); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => b.addEventListener(n, off));
+  b.addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse' && matchMedia('(pointer: coarse)').matches) e.preventDefault(); });
+ };
+ gb.setMulti = (on) => { gb.multi = on; const b = document.querySelector('.gb-multi'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '여러 개 고르는 중 ✕' : '여러 개 고르기'; };
+ document.querySelector('.gb-multi').addEventListener('click', () => gb.setMulti(!gb.multi));
+ document.querySelectorAll('.gb-cmp-btn').forEach((b) => b.addEventListener('click', () => dash.setParams({ cmp: Number(b.dataset.cmp) })));
  document.querySelectorAll('.gb-allgo').forEach((b) => b.addEventListener('click', () => {
   dash.setParams({ all: true, min: 0 }); const c = document.getElementById('categories'), d = document.getElementById('cat-detail');
   if (c) c.open = true; if (d) setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
  }));
- document.querySelectorAll('.gb-clear').forEach((b) => b.addEventListener('click', () => dash.setParams({ cats: [], all: false })));
+ document.querySelectorAll('.gb-clear').forEach((b) => b.addEventListener('click', () => { gb.setMulti(false); dash.setParams({ cats: [], all: false }); }));
  document.querySelectorAll('.gb-csum').forEach((c) => c.addEventListener('change', () => dash.setParams({ csum: c.checked })));
  dash.onData(() => {
   const multi = gb.cmp() > 1 && !gb.isSum();
@@ -384,8 +384,9 @@ window.gb = {
   document.querySelectorAll('.gb-csum').forEach((c) => { c.checked = !!dash.params().csum; });
  });
  dash.onData(() => {
-  const n = gb.isAll() ? -1 : gb.isSum() ? 0 : gb.cmp();
-  document.querySelectorAll('.gb-cmp-btn').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.cmp) === n)));
+  const n = gb.isAll() ? 0 : gb.sel().length, sum = gb.isSum(), seg = document.querySelector('.gb-viewseg'); seg.hidden = n < 2;
+  document.querySelectorAll('.gb-cmp-btn').forEach((b) => { const each = b.dataset.cmp !== '0'; b.setAttribute('aria-pressed', String(each !== sum)); b.disabled = each && n > gb.MAXEACH; b.title = b.disabled ? '따로 비교는 3개까지 돼요' : ''; });
+  document.querySelector('.gb-pickhint').hidden = n > 1; document.querySelector('.gb-clear').hidden = !n;
  });
  gb.won = (v) => Math.round(v).toLocaleString('ko-KR');
  gb.man2 = (v) => (v >= 1e4 ? `${(Math.round(v / 1e3) / 10).toLocaleString('ko-KR')}만` : `${Math.round(v).toLocaleString('ko-KR')}`);
@@ -991,7 +992,7 @@ window.gb = {
     w.append(ch.diff > 0 ? '▲ ' : '▼ ', v); t.append(w);
     b.appendChild(t);
    }
-   b.addEventListener('click', () => gb.pickCat(row.cat));
+   b.addEventListener('click', (e) => { if (Date.now() - (gb.heldAt || 0) > 800) gb.pickCat(row.cat, e); }); gb.hold(b, row.cat);
    const peek = (on) => { clearTimeout(gb.peekT); gb.peekT = setTimeout(() => { const w = b.closest('.gb-catwrap'); gb.peek = on && w && b.isConnected ? { cat: row.cat, x: b.getBoundingClientRect().left - w.getBoundingClientRect().left, w: w.clientWidth } : null; dash.draw('cat-pop'); }, on ? 180 : 60); };
    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') peek(true); });
    b.addEventListener('pointerleave', () => peek(false));
@@ -1020,7 +1021,7 @@ window.gb = {
   const arcs = svg.append('g').selectAll('path').data(d3.pie().sort(null).value((r) => r.amt)(rows)).join('path')
    .attr('d', d3.arc().innerRadius(R0 * 0.62).outerRadius((d) => (pick && !gb.isAll() && sel.includes(d.data.label) ? R0 - 1 : R0 - 4))).style('fill', (d, i) => colorOf(d.data, i)).style('stroke', 'var(--color-panel)').style('stroke-width', rows.length > 1 ? 1.5 : 0)
    .style('cursor', (d) => (pick && !d.data.rest ? 'pointer' : null)).on('mouseenter', (e, d) => { mark(d.index); mid(d.data); }).on('mouseleave', () => { mark(null); mid(null); })
-   .on('click', (e, d) => { if (pick && !d.data.rest) gb.pickCat(d.data.label); });
+   .on('click', (e, d) => { if (pick && !d.data.rest) gb.pickCat(d.data.label, e); });
   const t1 = svg.append('text').attr('text-anchor', 'middle').attr('y', -4).style('font-size', '11px').style('fill', 'var(--color-fg-muted)');
   const t2 = svg.append('text').attr('text-anchor', 'middle').attr('y', 13).style('font-size', '13px').style('font-weight', 700).style('fill', 'var(--color-fg)');
   const short = (v) => (v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString('ko-KR')}만` : gb.won(v));
@@ -1032,7 +1033,7 @@ window.gb = {
    const n = document.createElement('span'); n.className = 'gb-donutname'; n.textContent = r.label;
    const v = document.createElement('b'); v.textContent = `${r.share}%`; 
    row.append(dot, n, v); li.appendChild(row);
-   if (can) { row.type = 'button'; row.addEventListener('click', () => gb.pickCat(r.label)); }
+   if (can) { row.type = 'button'; row.addEventListener('click', (e) => gb.pickCat(r.label, e)); }
    li.addEventListener('mouseenter', () => { mark(i); mid(r); }); li.addEventListener('mouseleave', () => { mark(null); mid(null); });
    list.appendChild(li);
   });
