@@ -11,8 +11,8 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-title" content="가계부">
-<link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest?v=25">
-<script src="config.js?v=25"></script><script src="boot.js?v=25"></script><script src="theme.js?v=25"></script><link rel="stylesheet" href="app.css?v=25">
+<link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest?v=26">
+<script src="config.js?v=26"></script><script src="boot.js?v=26"></script><script src="theme.js?v=26"></script><link rel="stylesheet" href="app.css?v=26">
 </head>
 <body>
 <main>
@@ -20,6 +20,7 @@
 <div id="volatile" hidden>이 브라우저에는 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요. 지금 넣은 내용은 창을 닫으면 사라져요.</div>
 <div id="sample-bar" hidden><span><b>견본</b>이에요. 이름과 거래는 모두 지어낸 것이고, 여기서 고친 내용은 저장되지 않아요.</span><button type="button" class="gb-linkbtn" data-act="sample-end">견본 끝내기</button></div>
 <div id="drive-bar" role="status" hidden><span></span><button type="button" class="gb-linkbtn"></button></div>
+<div id="update-bar" role="status" hidden><span></span><div class="gb-acts"><button type="button" class="gb-btn" id="upd-go">지금 업데이트</button><button type="button" class="gb-linkbtn" id="upd-no">나중에</button></div></div>
 <section id="gate" aria-live="polite" hidden>
  <div class="gb-panel">
   <img src="icon-180.png" alt="" width="56" height="56">
@@ -370,9 +371,13 @@
         <div data-local><p class="gb-note"><b>이 기기에만</b> 저장하고 있어요. 내 구글 드라이브를 연결하면 폰을 바꾸거나 브라우저 데이터를 지워도 내역을 되찾을 수 있고, 폰과 PC에서 같은 내역을 봐요. 이 앱이 만든 파일만 볼 수 있는 권한을 받아요.</p><p class="gb-note" id="keep-state" role="status" hidden></p><div class="gb-acts"><button type="button" class="gb-btn" data-act="to-drive">구글 드라이브에 자동 저장</button><button type="button" class="gb-linkbtn" data-act="to-sync">등록된 계정으로 동기화</button></div></div>
         <div data-drive hidden><p class="gb-note"><b>내 구글 드라이브</b>의 '가계부' 폴더에 비밀번호로 잠가 자동으로 저장하고 있어요. <span id="drive-who"></span></p><p class="gb-note" id="drive-pin"></p><p class="gb-note" id="drive-state" role="status"></p><div class="gb-acts"><button type="button" class="gb-btn gb-btn2" id="drive-now">지금 맞추기</button><button type="button" class="gb-linkbtn" id="drive-off">드라이브 연결 끄기</button></div><p id="drive-msg" role="status" hidden></p></div>
         <div data-sync hidden><p class="gb-note"><b>동기화</b>하고 있어요. <span id="dev-state"></span></p><div class="gb-acts"><button type="button" class="gb-btn gb-btn2" data-act="lock">지금 잠그기</button><button type="button" class="gb-linkbtn" data-act="logout">로그아웃</button><button type="button" class="gb-linkbtn" id="to-local">이 기기에만 저장으로 바꾸기</button></div><p id="mode-msg" role="status" hidden></p></div></div>
-      <form id="pw-form" data-pin hidden autocomplete="off"><div><h3>비밀번호 바꾸기</h3><p class="gb-note">바꾸면 이미 열어 둔 기기는 그대로 쓰고, 다음에 물을 때부터 새 비밀번호를 넣어요.</p></div>
+      <form id="local-pin-form" data-local-nopin hidden autocomplete="off"><div><h3>비밀번호 잠금</h3><p class="gb-note">이 기기에서 열 때 숫자 4자리나 6자리 비밀번호를 묻고, 저장된 내역도 잠가 둬요. 비밀번호를 잊으면 내역을 열 수 없으니 백업을 만들어 두세요.</p></div>
+        <input class="gb-in" type="password" id="lpin-pw" autocomplete="new-password" inputmode="numeric" maxlength="6" placeholder="비밀번호 (숫자 4자리나 6자리)" aria-label="비밀번호" required><input class="gb-in" type="password" id="lpin-pw2" autocomplete="new-password" inputmode="numeric" maxlength="6" placeholder="비밀번호 한 번 더" aria-label="비밀번호 한 번 더" required>
+        <label class="gb-check"><input type="checkbox" id="lpin-keep"> 이 기기에서는 다음부터 묻지 않기</label>
+        <div class="gb-acts"><button type="submit" class="gb-btn gb-btn2">잠금 켜기</button></div><p id="lpin-msg" role="status" hidden></p></form>
+      <form id="pw-form" data-pin hidden autocomplete="off"><div><h3>비밀번호 바꾸기</h3><p class="gb-note">바꾸면 이미 열어 둔 기기는 그대로 쓰고, 다음에 물을 때부터 새 비밀번호를 넣어요.</p><p class="gb-note" id="local-pin-state" data-local-pin hidden></p></div>
         <input class="gb-in" type="password" id="pw-now" autocomplete="current-password" placeholder="지금 비밀번호" aria-label="지금 비밀번호" required><input class="gb-in" type="password" id="pw-next" autocomplete="new-password" inputmode="numeric" maxlength="6" placeholder="새 비밀번호 (숫자 4자리나 6자리)" aria-label="새 비밀번호" required><input class="gb-in" type="password" id="pw-again" autocomplete="new-password" inputmode="numeric" maxlength="6" placeholder="새 비밀번호 한 번 더" aria-label="새 비밀번호 한 번 더" required>
-        <div class="gb-acts"><button type="submit" class="gb-btn gb-btn2">바꾸기</button></div><p id="pw-msg" role="status" hidden></p></form>
+        <div class="gb-acts"><button type="submit" class="gb-btn gb-btn2">바꾸기</button><button type="button" class="gb-linkbtn" id="lpin-off" data-local-pin hidden>잠금 끄기</button></div><p id="pw-msg" role="status" hidden></p></form>
       <div><h3>화면 색</h3><p class="gb-note">이 기기에만 적용돼요. 삼성 인터넷에서 색이 이상하면 '어둡게'를 골라 주세요.</p><div class="gb-acts" id="theme-pick" role="group" aria-label="화면 색"><button type="button" class="gb-btn gb-btn2" data-theme-set="">자동</button><button type="button" class="gb-btn gb-btn2" data-theme-set="light">밝게</button><button type="button" class="gb-btn gb-btn2" data-theme-set="dark">어둡게</button></div></div>
       <div id="share-box"><h3>공유로 받기 <span class="gb-testtag">시험 기능</span></h3><p class="gb-note">메일에서 뱅크샐러드 파일을 길게 누르거나 연 다음 <b>공유 → 가계부</b>를 고르면, 파일을 따로 저장하지 않고 바로 넣을 수 있어요. 안드로이드에서 크롬으로 가계부를 설치했을 때만 목록에 나와요.</p><p class="gb-note" id="share-state"></p></div>
     </div>
@@ -460,7 +465,7 @@
  </section>
  </div>
  </div>
-  <p class="gb-ver">가계부 v2.4.0</p>
+  <div class="gb-verrow"><button type="button" class="gb-linkbtn" id="upd-check" hidden>업데이트 확인</button><p class="gb-ver">가계부 v2.5.0</p></div>
 </div>
 <dialog id="dlg-import" aria-labelledby="dlg-import-h"><h2 id="dlg-import-h">내역 넣기</h2><div id="dlg-import-slot"></div></dialog>
 <dialog id="dlg-restore" aria-labelledby="dlg-restore-h"><h2 id="dlg-restore-h">백업 불러오기</h2>
@@ -480,13 +485,13 @@
 </main>
 <script src="vendor/d3.min.js"></script>
 <script src="vendor/pako_inflate.min.js"></script>
-<script src="core.js?v=25"></script>
-<script src="cloud.js?v=25"></script>
-<script src="store.js?v=25"></script>
-<script src="drive.js?v=25"></script>
-<script src="dashboard.js?v=25"></script>
-<script src="catman.js?v=25"></script>
-<script src="ui.js?v=25"></script>
-<script src="mobile.js?v=25"></script>
+<script src="core.js?v=26"></script>
+<script src="cloud.js?v=26"></script>
+<script src="store.js?v=26"></script>
+<script src="drive.js?v=26"></script>
+<script src="dashboard.js?v=26"></script>
+<script src="catman.js?v=26"></script>
+<script src="ui.js?v=26"></script>
+<script src="mobile.js?v=26"></script>
 </body>
 </html>

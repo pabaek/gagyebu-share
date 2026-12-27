@@ -7,9 +7,17 @@
   const importDlg = $('#dlg-import'), restoreDlg = $('#dlg-restore');
 
   // 저장 방식에 따라 보일 것
-  const SYNC = S.isSync(), DRIVE = S.isDrive(), GATED = SYNC || DRIVE, all = (s, f) => document.querySelectorAll(s).forEach(f), why = (e, t) => (e && e.code && !/^(permission|unavailable|failed|aborted|auth)/.test(e.code) ? e.message : t);
-  all('[data-local]', (el) => { el.hidden = SYNC || S.isDrive(); }); all('[data-drive]', (el) => { el.hidden = !S.isDrive(); }); all('[data-sync]', (el) => { el.hidden = !SYNC; }); all('[data-pin]', (el) => { el.hidden = !GATED; });
-  if (DRIVE) ['#new-keep', '#lock-keep'].forEach((s) => { $(s).checked = $(s).defaultChecked = false; }); // 폰을 주운 사람이 열지 못하게, 묻지 않기는 직접 고를 때만
+  const SYNC = S.isSync(), DRIVE = S.isDrive(), all = (s, f) => document.querySelectorAll(s).forEach(f), why = (e, t) => (e && e.code && !/^(permission|unavailable|failed|aborted|auth)/.test(e.code) ? e.message : t);
+  const pinUI = () => {
+    const has = S.hasPin(), loc = !SYNC && !DRIVE && has;
+    all('[data-pin]', (el) => { el.hidden = !has; });
+    all('[data-local-nopin]', (el) => { el.hidden = SYNC || DRIVE || has; });
+    all('[data-local-pin]', (el) => { el.hidden = !loc; });
+    if (loc) $('#local-pin-state').textContent = S.isKept() ? '이 기기에서는 비밀번호를 묻지 않아요. 폰을 잃어버릴 때가 걱정되면 오른쪽 위 자물쇠로 잠가 주세요.' : '5분 넘게 닫아 두면 비밀번호를 다시 물어요.';
+    $('#pw-now').inputMode = S.pin() ? 'numeric' : 'text';
+  };
+  all('[data-local]', (el) => { el.hidden = SYNC || DRIVE; }); all('[data-drive]', (el) => { el.hidden = !DRIVE; }); all('[data-sync]', (el) => { el.hidden = !SYNC; }); pinUI();
+  if (!SYNC) ['#new-keep', '#lock-keep'].forEach((s) => { $(s).checked = $(s).defaultChecked = false; }); // 폰을 주운 사람이 열지 못하게, 묻지 않기는 직접 고를 때만
   /* ---------- 잠금 화면 ---------- */
   let opened = false, carry = null;
   const show = (p, x) => {
@@ -18,8 +26,9 @@
     if (p === 'new' && SYNC) S.localGet().then((s) => { const n = s.raw.length, box = $('#new-carry'); carry = n || s.cash.length ? s : null; box.hidden = !carry; box.querySelector('span').textContent = `이 기기에 있던 내역 ${n.toLocaleString('ko-KR')}건과 고친 내용을 함께 옮기기`; }).catch(() => {});
     if (p === 'error') $('#gate-error').textContent = x; if (p === 'locked' && x) say($('#lock-msg'), x); if (p === 'out') say($('#out-msg'), x || '', true);
     const u = S.user(); $('#gate-who').hidden = !u || !u.email || p === 'busy' || p === 'error' || (DRIVE && !S.isFresh()); if (u) { $('#gate-who span').textContent = u.email; all('.gate-mail', (i) => { i.value = u.email; }); all('.gate-mailtext', (i) => { i.textContent = u.email; }); }
-    if (p === 'locked') { const n = S.pin(), i = $('#lock-pw'); i.inputMode = n ? 'numeric' : 'text'; i.maxLength = n || 200; i.placeholder = n ? `숫자 ${n}자리` : ''; setTimeout(() => i.focus(), 0); } $('#pw-now').inputMode = S.pin() ? 'numeric' : 'text'; if (p === 'new') setTimeout(() => $('#new-pw').focus(), 0);
-    if (open) received();
+    if (p === 'locked') { const n = S.pin(), i = $('#lock-pw'); i.inputMode = n ? 'numeric' : 'text'; i.maxLength = n || 200; i.placeholder = n ? `숫자 ${n}자리` : ''; setTimeout(() => i.focus(), 0); }
+    pinUI(); if (p === 'new') setTimeout(() => $('#new-pw').focus(), 0);
+    if (open) { $('#volatile').hidden = !S.isVolatile(); received(); }
   };
   const busy = async (form, msg, f) => { const b = form.querySelector('[type=submit]'); b.disabled = true; say(msg, '잠시만요…'); try { await f(); say(msg, ''); form.reset(); } catch (e) { console.error(e); say(msg, why(e, '저장하지 못했어요. 인터넷을 확인하고 다시 해 주세요.'), true); } finally { b.disabled = false; } };
   addEventListener('gb-nosave', () => toast('이 브라우저가 로그인을 저장하지 못했어요. 시크릿 모드라면 일반 창에서 열어 주세요.'));
@@ -35,14 +44,29 @@
   };
   $('#lock-form').addEventListener('submit', (e) => { e.preventDefault(); tryOpen(); });
   $('#lock-pw').addEventListener('input', (e) => { const n = S.pin(); if (n && e.target.value.length === n) tryOpen(); }); // 자릿수를 다 누르면 바로 연다
-  ['#new-pw', '#new-pw2', '#pw-next', '#pw-again'].forEach((s) => $(s).addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); }));
+  ['#new-pw', '#new-pw2', '#pw-next', '#pw-again', '#lpin-pw', '#lpin-pw2'].forEach((s) => $(s).addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); }));
   $('#lost-word').addEventListener('input', (e) => { $('#lost-go').disabled = e.target.value.trim() !== '지우기'; });
   $('#lost-word').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
   $('#lost-go').addEventListener('click', async () => { try { await S.wipe(); $('#lost-word').value = ''; } catch { say($('#lock-msg'), '지우지 못했어요. 인터넷을 확인해 주세요.', true); } });
   all('[data-act=lock]', (b) => b.addEventListener('click', () => S.lock())); all('[data-act=logout]', (b) => b.addEventListener('click', () => S.logout()));
-  $('#pw-form').addEventListener('submit', (e) => { e.preventDefault(); const next = $('#pw-next').value, msg = $('#pw-msg'); if (next !== $('#pw-again').value) return say(msg, '새 비밀번호 두 개가 달라요.', true); busy(e.target, msg, () => S.changePw($('#pw-now').value, next)).then(() => { if (msg.hidden) say(msg, '비밀번호를 바꿨어요. 새 비밀번호를 안전한 곳에 적어 두세요.'); }); });
+  $('#local-pin-form').addEventListener('submit', (e) => {
+    e.preventDefault(); const pw = $('#lpin-pw').value, msg = $('#lpin-msg');
+    if (S.isSample()) return say(msg, '견본에는 잠금을 걸지 않아요. 내 내역을 넣은 뒤에 쓸 수 있어요.', true);
+    if (S.isVolatile()) return say(msg, '이 브라우저에는 저장할 수 없어 잠금을 켤 수 없어요.', true);
+    if (pw !== $('#lpin-pw2').value) return say(msg, '두 비밀번호가 달라요.', true);
+    busy(e.target, msg, () => S.setLocalPin(pw, $('#lpin-keep').checked)).then(() => { if (msg.hidden) { pinUI(); toast('비밀번호 잠금을 켰어요.'); } });
+  });
+  $('#lpin-off').addEventListener('click', async () => {
+    const now = $('#pw-now').value, msg = $('#pw-msg');
+    if (!now) { $('#pw-now').focus(); return say(msg, '잠금을 끄려면 지금 비밀번호를 넣어 주세요.', true); }
+    const b = $('#lpin-off'); b.disabled = true; say(msg, '잠시만요…');
+    try { await S.clearLocalPin(now); $('#pw-form').reset(); say(msg, ''); pinUI(); toast('비밀번호 잠금을 껐어요.'); }
+    catch (e) { console.error(e); say(msg, why(e, '잠금을 끄지 못했어요. 다시 시도해 주세요.'), true); }
+    finally { b.disabled = false; }
+  });
+  $('#pw-form').addEventListener('submit', (e) => { e.preventDefault(); const next = $('#pw-next').value, msg = $('#pw-msg'); if (next !== $('#pw-again').value) return say(msg, '새 비밀번호 두 개가 달라요.', true); busy(e.target, msg, () => S.changePw($('#pw-now').value, next)).then(() => { if (msg.hidden) { pinUI(); say(msg, '비밀번호를 바꿨어요. 새 비밀번호를 안전한 곳에 적어 두세요.'); } }); });
   // 기억하지 않기로 한 기기는 5분 넘게 다른 화면에 있다가 돌아오면 다시 잠근다
-  let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else if (opened && !S.isKept() && away && Date.now() - away > 3e5) location.reload(); });
+  let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else if (opened && S.hasPin() && !S.isKept() && away && Date.now() - away > 3e5) location.reload(); });
 
   // 저장 방식 바꾸기
   all('[data-act=to-sync]', (b) => b.addEventListener('click', () => { try { S.toSync(); } catch { toast('이 브라우저에서는 바꿀 수 없어요. 시크릿 모드인지 확인해 주세요.'); } }));
@@ -67,7 +91,7 @@
   }
   $('#share-state').textContent = matchMedia('(display-mode: standalone)').matches && /Android/.test(navigator.userAgent) ? '지금 설치한 앱으로 열려 있어서 쓸 수 있어요.' : '';
   gb.onState = (has) => {
-    if (GATED && !opened) return;
+    if (!opened) return;
     $('#welcome').hidden = has; $('.gb').hidden = !has; $('#sample-bar').hidden = !S.isSample();
     const f = $('#import-form'), home = has ? $('#dlg-import-slot') : $('#welcome-slot');
     if (f.parentNode !== home) home.appendChild(f);
@@ -299,5 +323,5 @@
   });
   if (GBMode.back && !GBMode.back.ok && !GBMode.back.quiet) setTimeout(() => toast(GBMode.back.denied ? '드라이브 연결을 취소했어요. 내역은 이 기기에 그대로 있어요.' : '드라이브를 연결하지 못했어요. 다시 해 주세요.'), 300);
 
-  if (SYNC) S.start(show); else if (DRIVE) S.startDrive(show); else S.load().then(() => { $('#volatile').hidden = !S.isVolatile(); dash.refresh(); received(); }).catch((e) => console.error(e));
+  if (SYNC) S.start(show); else if (DRIVE) S.startDrive(show); else S.startLocal(show);
 })();

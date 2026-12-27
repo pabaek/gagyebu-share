@@ -47,7 +47,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && asking) ask(false); });
 
   /* [공유로 받기: 시험 기능] 공유 목록에 뜨게 하는 설정은 안드로이드 크롬에만 준다. 삼성 인터넷은 이 설정이 있으면 설치에 실패할 수 있다 */
-  if (/Android/.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|; wv\)|KAKAOTALK|EdgA|OPR\//i.test(navigator.userAgent)) document.querySelector('link[rel=manifest]').href = 'manifest-share.webmanifest?v=25';
+  if (/Android/.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|; wv\)|KAKAOTALK|EdgA|OPR\//i.test(navigator.userAgent)) document.querySelector('link[rel=manifest]').href = 'manifest-share.webmanifest?v=26';
 
   /* 앱처럼 설치: 휴대폰에서만 권하고, 닫으면 2주 동안 다시 권하지 않는다 */
   let ev = null; const bar = $('#app-bar');
@@ -90,6 +90,44 @@
   };
   dash.onData(() => { guard(); }); addEventListener('appinstalled', () => setTimeout(() => guard(true), 1000)); guard();
 
+  /* 새 버전 업데이트 알림: 서비스 워커 버전과 현재 화면 버전을 비교해 다를 때만 배너를 띄운다 */
+  const myVer = ($('.gb-ver')?.textContent.match(/v([\d.]+)/) || [])[1] || '', updBar = $('#update-bar'), updChk = $('#upd-check');
+  const note = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(note.t); note.t = setTimeout(() => { el.hidden = true; }, 5000); };
+  const showUpd = (v) => { if (!v || !myVer || v === myVer) return false; updBar.querySelector('span').textContent = `새 버전(v${v})이 있어요. 업데이트하면 바로 적용돼요.`; updBar.hidden = false; return true; };
+  const askVer = (sw) => new Promise((ok) => {
+    if (!sw) return ok('');
+    let done = false; const end = (v) => { if (!done) { done = true; ok(v || ''); } };
+    const ch = new MessageChannel(); ch.port1.onmessage = (e) => end(String(e.data || ''));
+    try { sw.postMessage('ver', [ch.port2]); } catch { return end(''); }
+    setTimeout(() => end(''), 2000);
+  });
+  $('#upd-go').addEventListener('click', () => location.reload());
+  $('#upd-no').addEventListener('click', () => { updBar.hidden = true; });
+
   let ready = false; setTimeout(() => { ready = true; show(); }, 1500);
-  if ('serviceWorker' in navigator && isSecureContext && location.protocol === 'https:' || location.hostname === '127.0.0.1') navigator.serviceWorker?.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && (isSecureContext && location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
+    const swc = navigator.serviceWorker;
+    swc.addEventListener('message', (e) => { if (e.data?.type === 'gb-ver') showUpd(e.data.ver); });
+    swc.addEventListener('controllerchange', async () => { showUpd(await askVer(swc.controller)); });
+    swc.register('sw.js').then((reg) => {
+      updChk.hidden = false;
+      const checkSw = async () => { const w = reg.waiting || reg.active || swc.controller; return showUpd(await askVer(w)); };
+      checkSw();
+      let lastChk = Date.now();
+      const poll = () => { if (Date.now() - lastChk < 60000) return; lastChk = Date.now(); reg.update().then(checkSw).catch(() => {}); };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+      addEventListener('online', poll);
+      updChk.addEventListener('click', async () => {
+        updChk.disabled = true;
+        try {
+          await reg.update();
+          const sw = reg.installing || reg.waiting;
+          if (sw && sw.state !== 'activated') await new Promise((ok) => { const f = () => { if (sw.state === 'activated' || sw.state === 'redundant') { sw.removeEventListener('statechange', f); ok(); } }; sw.addEventListener('statechange', f); setTimeout(ok, 4000); });
+          if (await checkSw()) scrollTo({ top: 0, behavior: 'smooth' });
+          else note(`이미 최신 버전(v${myVer})이에요.`);
+        } catch { note('업데이트를 확인하지 못했어요. 인터넷을 확인해 주세요.'); }
+        finally { updChk.disabled = false; }
+      });
+    }).catch(() => {});
+  }
 })();
